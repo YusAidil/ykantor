@@ -1,0 +1,9 @@
+{
+  "judul": "Bulan dan Anak Desa",
+  "scenes": [
+    { "narasi": "Malam itu langit cerah, dan bulan bersinar terang di atas bukit.", "adegan": "langit" },
+    { "narasi": "Di sebuah desa kecil, lampu-lampu rumah mulai menyala satu per satu.", "adegan": "desa" },
+    { "narasi": "Seorang anak duduk di teras, menatap bulan sambil tersenyum.", "adegan": "teras" },
+    { "narasi": "Ia berbisik pelan, semoga besok sama indahnya dengan malam ini.", "adegan": "penutup" }
+  ]
+}

@@ -65,16 +65,82 @@ bergantung pada laptop dan panjang video.
 > **Keamanan:** kode `.tsx` dijalankan saat render. Hanya pakai kode yang kamu buat sendiri
 > atau yang kamu percaya.
 
-## 5. Struktur folder
+## 5. Membuat naskah & kode video sendiri (pakai AI)
+
+Kamu bisa meminta AI (Claude, ChatGPT, Gemini, Copilot, dll.) membuatkan naskah dan kode video
+dengan format ykantor. AI hanya dipakai untuk menulis; render tetap di laptop kamu.
+
+### Yang disediakan
+
+| Berkas | Isi |
+|---|---|
+| [`skills/ykantor-video-studio/SKILL.md`](skills/ykantor-video-studio/SKILL.md) | Skill/aturan lengkap untuk AI: format naskah, kontrak kode, aturan 3D, gaya visual |
+| [`PROMPT-AI.md`](PROMPT-AI.md) | Prompt siap salin untuk AI yang tidak mendukung skill |
+| [`contoh/naskah-contoh.json`](contoh/naskah-contoh.json) | Contoh naskah |
+| [`contoh/kode-dasar/`](contoh/kode-dasar/) | Contoh `Root.tsx` dan `VideoSaya.tsx` yang lolos pemeriksaan dashboard |
+
+### Cara memakai skill
+
+- **Claude (claude.ai / desktop):** kompres folder `skills/ykantor-video-studio` menjadi ZIP,
+  lalu unggah di **Settings → Capabilities → Skills**.
+- **Claude Code:** salin folder `ykantor-video-studio` ke `~/.claude/skills/` atau
+  `.claude/skills/` di proyek.
+- **VS Code + GitHub Copilot:** salin folder `ykantor-video-studio` ke `.github/skills/` di
+  folder ykantor.
+- **ChatGPT, Gemini, dan lainnya:** ikuti [`PROMPT-AI.md`](PROMPT-AI.md) (tempel isi
+  `SKILL.md` lalu salin prompt).
+
+### Format naskah (`naskah.json`)
+
+```json
+{
+  "judul": "Judul video",
+  "scenes": [
+    { "narasi": "Teks yang diucapkan di scene 1.", "adegan": "langit" },
+    { "narasi": "Teks yang diucapkan di scene 2.", "adegan": "desa" }
+  ]
+}
+```
+
+- `narasi` wajib diisi di setiap scene; teks ini juga menjadi subtitle.
+- `adegan` opsional: `langit`, `desa`, `teras`, atau `penutup` (untuk tampilan bawaan).
+- `id`, `fps`, `format`, `voice`, dan durasi diisi otomatis oleh dashboard.
+
+### Kontrak kode (`Root.tsx` + `VideoSaya.tsx`)
+
+Dashboard memeriksa kode sebelum menyimpan. Ringkasnya:
+
+- `Root.tsx` mengekspor `RemotionRoot`, mengimpor `VideoSaya` dari `./VideoSaya`, memakai
+  `<Composition id="SkillRemotion">` 1080x1920 60 fps, dan menghitung durasi dari
+  `episode/durasi.json`. Diakhiri `export const Root = RemotionRoot;`.
+- `VideoSaya.tsx` mengekspor `VideoSaya` dengan props `{ naskah, audioDtk, suara }` dan memakai
+  `buatTimeline`/`buatPotongan` dari `./waktu` agar sinkron dengan suara.
+- Kirim `Root.tsx` dan `VideoSaya.tsx` bersamaan. Berkas tambahan boleh (`.ts`/`.tsx`,
+  nama huruf/angka, maks. 512 KB).
+- Animasi harus dari `useCurrentFrame()`, bukan jam (`Date.now`, `requestAnimationFrame`).
+- Hanya boleh memakai paket yang sudah ada di `render-video/package.json`.
+
+Detail lengkapnya ada di [`SKILL.md`](skills/ykantor-video-studio/SKILL.md). Pakai tombol
+**Periksa kode saja** di dashboard untuk mengecek kode sebelum dikirim.
+
+### Alur singkat
+
+1. Minta AI membuat naskah dari topik → simpan sebagai `naskah.json`.
+2. Rekam voice-over sesuai naskah (`.wav`, `.mp3`, atau `.m4a`).
+3. Minta AI membuat `Root.tsx` dan `VideoSaya.tsx` dari naskah tersebut.
+4. Unggah semuanya di dashboard → **Periksa kode saja** → **Kirim ke inbox** → **Render**.
+
+## 6. Struktur folder
 
 | Folder/berkas | Isi |
 |---|---|
 | `kantor/` | Dashboard (server lokal, tampilan, animasi kantor 3D) |
 | `render-video/` | Proyek Remotion untuk merender video |
 | `inbox/` | Episode yang kamu kirim (tidak ikut ke Git) |
+| `skills/`, `contoh/`, `PROMPT-AI.md` | Skill AI, contoh naskah/kode, dan prompt siap pakai |
 | `cek-inbox.js`, `siapkan-episode.js`, `set-status.js` | Skrip pembantu yang dipakai dashboard |
 
-## 6. Jika ada masalah
+## 7. Jika ada masalah
 
 - **Node.js tidak ditemukan:** pasang Node.js LTS, lalu buka ulang terminal/jendela.
 - **Paket render belum terpasang:** jalankan `PASANG_PAKET.bat` / `pasang-paket.command`.
@@ -82,7 +148,7 @@ bergantung pada laptop dan panjang video.
   misalnya `KANTOR_PORT=4320 ./buka-kantor.command` (Mac/Linux).
 - **Render gagal:** baca log di panel Render pada dashboard.
 
-## 7. Lisensi
+## 8. Lisensi
 
 - Kode ykantor: **MIT**, © Yus Aidil. Lihat [`LICENSE`](LICENSE).
 - `kantor/three-office.js` berisi build three.js (MIT); lihat
