@@ -1,0 +1,22 @@
+
+.studio3d {overflow:hidden;border:1px solid #34415a;border-radius:24px;background:#18243a;margin-bottom:14px;}
+.studio3d-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:18px 22px;background:#192437;}
+.studio3d-head small{font-size:10px;letter-spacing:.23em;color:#cbb9fc;font-weight:700;}
+.studio3d-head h2{font-size:24px;margin:4px 0 0;}
+.studio3d-actions{display:flex;gap:7px;flex-wrap:wrap;}
+.studio3d-frame{position:relative;overflow:hidden;height:clamp(260px,48vw,540px);background:radial-gradient(ellipse at 50% 32%,#455675,#222e47 68%,#192339);}
+.studio3d-frame canvas{display:block;width:100%;height:100%;}
+.studio3d-name{position:absolute;top:0;left:0;padding:5px 11px;background:#192438;color:white;border:1px solid var(--agen);border-radius:20px;font-size:12px;font-weight:700;pointer-events:none;}
+.studio3d-roster{display:block;}
+.studio3d-roster .ruang{display:none;}
+.studio3d-roster .ruang[data-studio-animator]{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 15px;border:1px solid #34415a;background:#151e31;border-radius:14px;}
+.studio3d-roster .kartu{display:none;}
+.studio3d-roster .label,.studio3d-roster .lencana{position:static;transform:none;box-shadow:none;background:transparent;}
+.studio3d-roster .label{border:0;padding:0;min-width:0;}
+.studio3d-roster .label>div{min-width:0;}
+.studio3d-roster .label small{max-width:min(60vw,600px);}
+.studio3d-roster .lencana{flex-shrink:0;}
+
+.studio3d + .kantor .ruang:not([data-studio-animator]){display:none;}
+.studio3d + .kantor:not(.studio3d-roster){grid-template-columns:1fr;}
+.studio3d + .kantor:not(.studio3d-roster) .ruang[data-studio-animator]{grid-column:1;max-width:620px;width:100%;margin:auto;}

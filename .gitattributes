@@ -1,0 +1,8 @@
+* text=auto
+*.bat text eol=crlf
+*.command text eol=lf
+*.sh text eol=lf
+*.wav binary
+*.mp3 binary
+*.m4a binary
+*.mp4 binary

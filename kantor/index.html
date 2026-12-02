@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ykantor</title>
+    <link rel="stylesheet" href="kantor.css" />
+    <link rel="stylesheet" href="studio3d.css" />
+  <link rel="stylesheet" href="moka-studio.css"></head>
+  <body>
+    <header class="atas">
+      <div class="merek">
+        <span class="logo">K</span>
+        <div>
+          <h1>ykantor</h1>
+          <p id="channel">channel: -</p>
+        </div>
+      </div>
+      <div class="kanan">
+        <span id="sambungan" class="sambungan putus"><i></i><b></b>menghubungkan...</b></span>
+        <button id="tombolDemo" type="button">Mode demo</button>
+      </div>
+    </header>
+
+    <main>
+      <section id="kantor" class="kantor" aria-label="Ruangan kantor"></section>
+
+      <section class="kerja">
+        <div class="panel">
+          <h2>Kirim bahan episode</h2>
+          <form id="formBahan" autocomplete="off">
+            <label>Nama episode
+              <input id="inEpisode" type="text" value="episode-002" pattern="[a-z0-9][a-z0-9\-]{0,39}" required />
+            </label>
+            <label>Judul video (opsional)
+              <input id="inJudul" type="text" placeholder="mis. Cerita Bulan Purnama" />
+            </label>
+            <label>Naskah: tempel teks narasi
+              <textarea id="inTeks" rows="7" placeholder="Satu paragraf = satu scene. Pisahkan paragraf dengan baris kosong.&#10;Awali dengan [desa] untuk memilih adegan.&#10;&#10;Malam ini, langit sedang tidak biasa.&#10;&#10;[desa] Bulan purnama bersinar penuh."></textarea>
+            </label>
+            <label>atau pilih file naskah .json (format render)
+              <input id="inNaskah" type="file" accept=".json,application/json" />
+            </label>
+            <p class="kecil">Adegan bergambar: <code>langit</code> <code>desa</code> <code>teras</code> <code>penutup</code>. Tanpa awalan, adegan dipilih otomatis (pertama langit, terakhir penutup). Kata-kata narasi tidak diubah.</p>
+            <label>Voice-over (.wav / .mp3 / .m4a)
+              <input id="inVoice" type="file" accept=".wav,.mp3,.m4a,audio/*" />
+            </label>
+            <p class="kecil">Durasi video dihitung dari voice asli (60 fps, 1080x1920). Tanpa voice, video bisu memakai durasi perkiraan.</p>
+            <label>Kode video: Root.tsx (opsional)
+              <input id="inRoot" type="file" accept=".tsx" />
+            </label>
+            <label>Kode video: VideoSaya.tsx (opsional)
+              <input id="inVideo" type="file" accept=".tsx" />
+            </label>
+            <label>Berkas pendukung .tsx / .ts (opsional, mis. Bohlam3D.tsx)
+              <input id="inLain" type="file" accept=".tsx,.ts" multiple />
+            </label>
+            <p class="kecil">Dipasang ke <code>render-video/src</code> dan boleh dikirim sendiri. Nama harus huruf/angka, dan VideoSaya harus mengimpornya dengan <code>./NamaFile</code>.</p>
+            <p class="kecil">Kalau dikirim, keduanya dipasang ke <code>render-video/src</code> saat Render (file lama dicadangkan ke <code>render-video/cadangan</code>). Root harus mengekspor <code>RemotionRoot</code> dengan <code>id="SkillRemotion"</code> dan mengimpor <code>VideoSaya</code>. Tanpa keduanya, kode yang sekarang dipakai.</p>
+            <button id="tombolPeriksa" type="button">Periksa kode saja</button>
+            <button id="tombolKirim" type="submit">Kirim ke inbox</button>
+            <p id="pesanForm" class="kecil" role="status"></p>
+          </form>
+        </div>
+        <div class="panel">
+          <h2>Render video</h2>
+          <div class="baris">
+            <select id="pilihEpisode" aria-label="Episode yang dirender"></select>
+            <button id="tombolRender" type="button" class="utama">Render</button>
+          </div>
+          <div class="batang"><div id="batangIsi"></div></div>
+          <p id="pesanRender" class="kecil" role="status">Belum ada render.</p>
+          <pre id="logRender" hidden></pre>
+          <h2 class="sub">Hasil</h2>
+          <div id="hasil" class="daftar-hasil"></div>
+        </div>
+      </section>
+
+      <section class="bawah">
+        <div class="panel">
+          <h2>Antrean episode</h2>
+          <div id="episode" class="daftar-episode"></div>
+        </div>
+        <div class="panel">
+          <h2>Mengubah status</h2>
+          <p class="kecil">Kantor membaca <code>status.json</code> tiap 2 detik. Ubah dari terminal:</p>
+          <pre>node set-status.js animator kerja "render 40%"
+node set-status.js naskah selesai</pre>
+          <p class="kecil">Status: <code>nunggu</code> <code>antre</code> <code>siap</code> <code>kerja</code> <code>selesai</code> <code>error</code></p>
+          <p id="diperbarui" class="kecil dim"></p>
+        </div>
+      </section>
+    </main>
+
+    <script src="kantor.js"></script>
+    <script type="module" src="moka-studio.js"></script>
+  </body>
+</html>

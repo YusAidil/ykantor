@@ -1,0 +1,14 @@
+node_modules/
+.DS_Store
+.env
+
+# Data pengguna (dibuat saat program dipakai)
+status.json
+inbox/*
+!inbox/.gitkeep
+
+# Hasil kerja render-video
+render-video/hasil/
+render-video/out/
+render-video/cadangan/
+render-video/public/episode/
