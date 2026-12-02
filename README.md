@@ -7,8 +7,11 @@ tanpa AI saat render.
 
 Bisa dipakai di **Windows**, **macOS**, dan **Linux**.
 
-Versi terbaru: **v1.2.0**. Lihat [Releases](https://github.com/YusAidil/ykantor/releases) dan
+Versi terbaru: **v1.2.1**. Lihat [Releases](https://github.com/YusAidil/ykantor/releases) dan
 [`CHANGELOG.md`](CHANGELOG.md).
+
+> **Baru pertama kali?** Ikuti panduan ringkas **[MULAI-DI-SINI.md](MULAI-DI-SINI.md)** untuk
+> memasang ykantor, membuat video, memakai AI, atau melanjutkan pekerjaan setelah limit.
 
 ## 1. Yang perlu disiapkan
 
@@ -90,6 +93,7 @@ dengan format ykantor. AI hanya dipakai untuk menulis; render tetap di laptop ka
 | [`skills/ykantor-video-studio/SKILL.md`](skills/ykantor-video-studio/SKILL.md) | Skill/aturan lengkap untuk AI: format naskah, kontrak kode, aturan 3D, gaya visual |
 | [`PROMPT-AI.md`](PROMPT-AI.md) | Prompt siap salin untuk AI yang tidak mendukung skill, termasuk prompt melanjutkan pekerjaan |
 | [`contoh/PROGRES.md`](contoh/PROGRES.md) | Template catatan progres untuk pindah chat, AI, atau akun saat terkena limit |
+| [`MULAI-DI-SINI.md`](MULAI-DI-SINI.md) | Panduan ringkas langkah demi langkah untuk pengguna baru |
 | [`contoh/naskah-contoh.json`](contoh/naskah-contoh.json) | Contoh naskah |
 | [`contoh/kode-dasar/`](contoh/kode-dasar/) | Contoh `Root.tsx` dan `VideoSaya.tsx` yang lolos pemeriksaan dashboard |
 
@@ -167,7 +171,7 @@ Detail lengkapnya ada di [`SKILL.md`](skills/ykantor-video-studio/SKILL.md). Pak
 | `kantor/` | Dashboard (server lokal, tampilan, animasi kantor 3D) |
 | `render-video/` | Proyek Remotion untuk merender video |
 | `inbox/` | Episode yang kamu kirim (tidak ikut ke Git) |
-| `skills/`, `contoh/`, `PROMPT-AI.md` | Skill AI, template progres, contoh naskah/kode, dan prompt siap pakai |
+| `skills/`, `contoh/`, `PROMPT-AI.md`, `MULAI-DI-SINI.md` | Skill AI, template progres, contoh, panduan pemula, dan prompt siap pakai |
 | `cek-inbox.js`, `siapkan-episode.js`, `set-status.js` | Skrip pembantu yang dipakai dashboard |
 
 ## 7. Jika ada masalah

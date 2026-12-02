@@ -3,6 +3,12 @@
 Format versi: `MAYOR.MINOR.PATCH`. Unduh versi tertentu di halaman
 [Releases](https://github.com/YusAidil/ykantor/releases).
 
+## v1.2.1 (2 Desember 2026)
+
+- Tambah panduan pemula satu halaman untuk memasang ykantor, membuat/render video, memakai AI,
+  dan melanjutkan pekerjaan setelah limit.
+- README menautkan pengguna baru ke panduan tersebut.
+
 ## v1.2.0 (2 Desember 2026)
 
 - Template `PROGRES.md` portabel agar pekerjaan bisa dilanjutkan setelah limit atau saat pindah
