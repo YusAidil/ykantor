@@ -141,6 +141,28 @@ Pakai 3D hanya jika diminta; 2D tetap bawaan.
    logika durasi. Jangan mengaku sudah merender atau melihat hasilnya jika belum.
 6. **Iterasi:** saat ada masukan, ubah hanya scene, waktu, atau gaya yang diminta.
 
+## Melanjutkan pekerjaan setelah limit atau pindah akun
+
+Percakapan lama mungkin tidak tersedia untuk AI atau akun baru. Gunakan berkas progres portabel,
+bukan mengandalkan riwayat chat:
+
+1. Mulai proyek dengan menyalin `contoh/PROGRES.md` ke folder episode sebagai `PROGRES.md`.
+2. Perbarui bagian status, keputusan, berkas, pemeriksaan, dan **Langkah berikutnya** pada akhir
+    setiap tahap penting dan sebelum berhenti. Catat fakta saja; bedakan draf dari hasil yang
+    sudah disetujui atau diuji.
+3. Simpan setiap hasil sebagai berkas terpisah (`naskah.json`, `Root.tsx`, `VideoSaya.tsx`, dan
+    berkas pendukung). Jangan hanya mengandalkan kode di riwayat chat. Kerjakan per bagian kecil
+    dan selesaikan satu berkas atau scene sebelum pindah ke bagian berikutnya.
+4. Jika AI/chat terputus, pindahkan `PROGRES.md` dan semua berkas yang dirujuknya ke chat atau
+    akun baru. Lampirkan juga skill ini dan contoh kode dasar bila AI baru belum bisa membaca repo.
+5. Minta AI baru membaca berkas dulu dan mengerjakan **Langkah berikutnya** saja. Jangan mengulang
+    pertanyaan yang sudah dijawab atau menganggap berkas yang tidak dilampirkan masih tersedia.
+6. Setelah melanjutkan, minta AI memperbarui `PROGRES.md` dan mengembalikan berkas hasil terbaru.
+
+Gunakan prompt **Lanjutkan pekerjaan yang terputus** di `PROMPT-AI.md`. Ringkasan progres bukan
+pengganti berkas hasil: pastikan kode dan naskah terbaru ikut dipindahkan. Jangan menaruh token,
+kata sandi, kunci API, atau data pribadi dalam berkas progres.
+
 ## Cara pengguna menjalankan
 
 1. Buka dashboard (`BUKA_KANTOR.bat` di Windows, `./buka-kantor.command` di Mac/Linux).

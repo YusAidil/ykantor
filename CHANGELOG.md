@@ -3,6 +3,14 @@
 Format versi: `MAYOR.MINOR.PATCH`. Unduh versi tertentu di halaman
 [Releases](https://github.com/YusAidil/ykantor/releases).
 
+## v1.2.0 (2 Desember 2026)
+
+- Template `PROGRES.md` portabel agar pekerjaan bisa dilanjutkan setelah limit atau saat pindah
+  ke chat, AI, maupun akun lain.
+- Skill ykantor sekarang meminta AI mencatat status, keputusan, berkas, pemeriksaan, dan langkah
+  berikutnya.
+- Prompt siap-tempel untuk AI penerus, dengan instruksi melampirkan berkas hasil sebenarnya.
+
 ## v1.1.0 (2 Desember 2026)
 
 - **Preview sebelum render:** tombol **Preview** menyalin episode dan membuka Remotion Studio,

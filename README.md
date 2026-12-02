@@ -7,7 +7,7 @@ tanpa AI saat render.
 
 Bisa dipakai di **Windows**, **macOS**, dan **Linux**.
 
-Versi terbaru: **v1.1.0**. Lihat [Releases](https://github.com/YusAidil/ykantor/releases) dan
+Versi terbaru: **v1.2.0**. Lihat [Releases](https://github.com/YusAidil/ykantor/releases) dan
 [`CHANGELOG.md`](CHANGELOG.md).
 
 ## 1. Yang perlu disiapkan
@@ -88,7 +88,8 @@ dengan format ykantor. AI hanya dipakai untuk menulis; render tetap di laptop ka
 | Berkas | Isi |
 |---|---|
 | [`skills/ykantor-video-studio/SKILL.md`](skills/ykantor-video-studio/SKILL.md) | Skill/aturan lengkap untuk AI: format naskah, kontrak kode, aturan 3D, gaya visual |
-| [`PROMPT-AI.md`](PROMPT-AI.md) | Prompt siap salin untuk AI yang tidak mendukung skill |
+| [`PROMPT-AI.md`](PROMPT-AI.md) | Prompt siap salin untuk AI yang tidak mendukung skill, termasuk prompt melanjutkan pekerjaan |
+| [`contoh/PROGRES.md`](contoh/PROGRES.md) | Template catatan progres untuk pindah chat, AI, atau akun saat terkena limit |
 | [`contoh/naskah-contoh.json`](contoh/naskah-contoh.json) | Contoh naskah |
 | [`contoh/kode-dasar/`](contoh/kode-dasar/) | Contoh `Root.tsx` dan `VideoSaya.tsx` yang lolos pemeriksaan dashboard |
 
@@ -102,6 +103,21 @@ dengan format ykantor. AI hanya dipakai untuk menulis; render tetap di laptop ka
   folder ykantor.
 - **ChatGPT, Gemini, dan lainnya:** ikuti [`PROMPT-AI.md`](PROMPT-AI.md) (tempel isi
   `SKILL.md` lalu salin prompt).
+
+### Kalau AI terkena limit atau ingin pindah akun
+
+Supaya pekerjaan bisa dilanjutkan tanpa mengulang dari awal:
+
+1. Salin [`contoh/PROGRES.md`](contoh/PROGRES.md) ke folder episode dan isi selama bekerja.
+   Minta AI memperbaruinya setiap selesai tahap penting dan sebelum berhenti.
+2. Simpan hasil kerja sebenarnya sebagai berkas (`naskah.json`, `Root.tsx`, `VideoSaya.tsx`,
+   dll.). Catatan progres membantu AI memahami status, tetapi **tidak menggantikan berkas kode**.
+3. Saat pindah ke AI/chat/akun baru, lampirkan `SKILL.md`, `PROGRES.md`, dan semua berkas terbaru.
+   Di [`PROMPT-AI.md`](PROMPT-AI.md), gunakan bagian **D. Lanjutkan pekerjaan yang terputus**.
+4. Simpan kembali `PROGRES.md` dan semua berkas yang diperbarui. `PROGRES.md` hanya catatan
+   lokal, tidak perlu diunggah ke dashboard atau GitHub.
+
+Jangan masukkan password, token, kunci API, atau data pribadi ke `PROGRES.md`.
 
 ### Format naskah (`naskah.json`)
 
@@ -151,7 +167,7 @@ Detail lengkapnya ada di [`SKILL.md`](skills/ykantor-video-studio/SKILL.md). Pak
 | `kantor/` | Dashboard (server lokal, tampilan, animasi kantor 3D) |
 | `render-video/` | Proyek Remotion untuk merender video |
 | `inbox/` | Episode yang kamu kirim (tidak ikut ke Git) |
-| `skills/`, `contoh/`, `PROMPT-AI.md` | Skill AI, contoh naskah/kode, dan prompt siap pakai |
+| `skills/`, `contoh/`, `PROMPT-AI.md` | Skill AI, template progres, contoh naskah/kode, dan prompt siap pakai |
 | `cek-inbox.js`, `siapkan-episode.js`, `set-status.js` | Skrip pembantu yang dipakai dashboard |
 
 ## 7. Jika ada masalah
