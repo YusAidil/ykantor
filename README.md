@@ -7,6 +7,9 @@ tanpa AI saat render.
 
 Bisa dipakai di **Windows**, **macOS**, dan **Linux**.
 
+Versi terbaru: **v1.1.0**. Lihat [Releases](https://github.com/YusAidil/ykantor/releases) dan
+[`CHANGELOG.md`](CHANGELOG.md).
+
 ## 1. Yang perlu disiapkan
 
 - **Node.js LTS** (disarankan versi 22 atau 24): <https://nodejs.org>
@@ -20,6 +23,8 @@ Bisa dipakai di **Windows**, **macOS**, dan **Linux**.
 Pilih salah satu:
 
 - Klik tombol hijau **Code → Download ZIP** di halaman GitHub, lalu ekstrak.
+- Atau unduh ZIP versi tertentu di halaman
+  [Releases](https://github.com/YusAidil/ykantor/releases) (bagian **Assets → Source code**).
 - Atau dengan Git:
 
   ```bash
@@ -56,8 +61,16 @@ peringatan keamanan, klik kanan file → **Open** → **Open**.
    Tanpa voice, video dibuat bisu dengan durasi perkiraan.
 3. Opsional: unggah kode video sendiri (`Root.tsx`, `VideoSaya.tsx`, dan berkas pendukung).
    Tanpa kode, tampilan bawaan di `render-video/src` yang dipakai.
-4. Klik **Kirim ke inbox**, pilih episode, lalu klik **Render**.
-5. MP4 muncul di bagian **Hasil** dan tersimpan di `render-video/hasil/`.
+4. Klik **Kirim ke inbox**, lalu pilih episode.
+5. Opsional tapi disarankan: klik **Preview**, lalu **Buka preview**. Remotion Studio terbuka
+   di browser, dan kamu bisa memutar serta menggeser video sebelum render. Pembukaan pertama
+   bisa sekitar 1 menit.
+   - Kalau ada yang salah, perbaiki kodenya lalu **Kirim ke inbox** lagi. Preview ikut
+     diperbarui; refresh halaman preview kalau belum berubah.
+   - Klik **Tutup preview** setelah selesai supaya laptop tidak berat.
+6. Klik **Render**. Kalau salah episode atau ingin berhenti, klik **Batal**. Render berhenti
+   dan MP4 yang belum jadi dihapus.
+7. MP4 muncul di bagian **Hasil** dan tersimpan di `render-video/hasil/`.
 
 Render 60 fps 1080x1920 cukup berat. Tutup aplikasi lain agar lebih cepat; lama render
 bergantung pada laptop dan panjang video.
@@ -128,7 +141,8 @@ Detail lengkapnya ada di [`SKILL.md`](skills/ykantor-video-studio/SKILL.md). Pak
 1. Minta AI membuat naskah dari topik → simpan sebagai `naskah.json`.
 2. Rekam voice-over sesuai naskah (`.wav`, `.mp3`, atau `.m4a`).
 3. Minta AI membuat `Root.tsx` dan `VideoSaya.tsx` dari naskah tersebut.
-4. Unggah semuanya di dashboard → **Periksa kode saja** → **Kirim ke inbox** → **Render**.
+4. Unggah semuanya di dashboard → **Periksa kode saja** → **Kirim ke inbox** → **Preview** →
+   **Render**.
 
 ## 6. Struktur folder
 
@@ -146,6 +160,8 @@ Detail lengkapnya ada di [`SKILL.md`](skills/ykantor-video-studio/SKILL.md). Pak
 - **Paket render belum terpasang:** jalankan `PASANG_PAKET.bat` / `pasang-paket.command`.
 - **Port 4310 sudah dipakai:** dashboard mungkin sudah terbuka. Atau jalankan dengan port lain,
   misalnya `KANTOR_PORT=4320 ./buka-kantor.command` (Mac/Linux).
+- **Preview tidak terbuka:** tunggu sampai muncul tautan **Buka preview**. Port preview
+  bawaan adalah 4311; ubah dengan variabel `PREVIEW_PORT` jika bentrok.
 - **Render gagal:** baca log di panel Render pada dashboard.
 
 ## 8. Lisensi

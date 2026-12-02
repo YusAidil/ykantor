@@ -146,11 +146,10 @@ Pakai 3D hanya jika diminta; 2D tetap bawaan.
 1. Buka dashboard (`BUKA_KANTOR.bat` di Windows, `./buka-kantor.command` di Mac/Linux).
 2. Isi nama episode, unggah `naskah.json` (atau ketik teks), dan voice-over.
 3. Unggah `Root.tsx`, `VideoSaya.tsx`, dan berkas pendukung; klik **Periksa kode saja**.
-4. Klik **Kirim ke inbox**, pilih episode, lalu **Render**. MP4 tersimpan di
+4. Klik **Kirim ke inbox**, pilih episode, lalu **Preview** untuk mengecek di Remotion Studio.
+   Jika perlu perbaikan, kirim ulang kode; preview ikut diperbarui.
+5. Klik **Render** (bisa dihentikan dengan **Batal**). MP4 tersimpan di
    `render-video/hasil/`.
-
-Pratinjau opsional: setelah episode pernah dirender (berkas sudah tersalin ke
-`render-video/public/episode/`), jalankan `npx remotion studio` di folder `render-video`.
 
 ## Format jawaban
 
@@ -159,6 +158,6 @@ Pratinjau opsional: setelah episode pernah dirender (berkas sudah tersalin ke
 3. Isi lengkap `naskah.json` (jika dibuat), `Root.tsx`, dan `VideoSaya.tsx`, masing-masing
    diberi label nama berkas. Berkas tambahan hanya jika perlu.
 4. Pengingat: voice-over `.wav`/`.mp3`/`.m4a`, durasi otomatis.
-5. Langkah berikutnya di dashboard.
+5. Langkah berikutnya di dashboard: kirim, **Preview**, lalu **Render**.
 
 Jika pengguna hanya meminta konsep atau storyboard, jangan menulis kode sebelum diminta.

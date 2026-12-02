@@ -103,9 +103,11 @@ function daftarHasil() {
 }
 
 /* ---------- Menjalankan proses ---------- */
-function jalankan(perintah, args, cwd, onBaris) {
-  return new Promise((resolve) => {
-    const p = spawn(perintah, args, { cwd, shell: true, windowsHide: true });
+// Di Mac/Linux proses dibuat dalam grup sendiri (detached) agar bisa dihentikan beserta anak-anaknya.
+function mulaiProses(perintah, args, cwd, onBaris, env) {
+  const p = spawn(perintah, args, { cwd, env: env || process.env, shell: true, windowsHide: true, detached: process.platform !== "win32" });
+  prosesAktif.add(p);
+  const selesai = new Promise((resolve) => {
     let sisa = "";
     const olah = (buf) => {
       sisa += buf.toString();
@@ -117,14 +119,45 @@ function jalankan(perintah, args, cwd, onBaris) {
     p.stderr.on("data", olah);
     p.on("error", (e) => {
       onBaris("gagal menjalankan: " + e.message);
+      prosesAktif.delete(p);
       resolve(1);
     });
     p.on("close", (kode) => {
       if (sisa.trim()) onBaris(sisa.replace(/\x1b\[[0-9;]*[A-Za-z]/g, ""));
+      prosesAktif.delete(p);
       resolve(kode);
     });
   });
+  return { proses: p, selesai };
 }
+
+function jalankan(perintah, args, cwd, onBaris) {
+  return mulaiProses(perintah, args, cwd, onBaris).selesai;
+}
+
+const prosesAktif = new Set();
+
+function hentikanProses(p) {
+  if (!p || p.exitCode !== null || !p.pid) return;
+  try {
+    if (process.platform === "win32") {
+      spawn("taskkill", ["/pid", String(p.pid), "/T", "/F"], { windowsHide: true });
+    } else {
+      process.kill(-p.pid, "SIGTERM");
+    }
+  } catch {}
+}
+
+function hentikanSemua() {
+  for (const p of prosesAktif) hentikanProses(p);
+}
+for (const sinyal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
+  process.on(sinyal, () => {
+    hentikanSemua();
+    process.exit(0);
+  });
+}
+process.on("exit", hentikanSemua);
 
 function stempelWaktu() {
   const d = new Date();
@@ -133,25 +166,45 @@ function stempelWaktu() {
 }
 
 let job = { status: "diam", episode: null, persen: 0, tahap: "", output: null, log: [], pesan: "" };
+let prosesRender = null;
+let renderDibatalkan = false;
 
 async function jalankanRender(nama) {
   job = { status: "jalan", episode: nama, persen: 0, tahap: "menyiapkan", output: null, log: [], pesan: "" };
+  renderDibatalkan = false;
   const catat = (b) => {
     job.log.push(b);
     if (job.log.length > 40) job.log.shift();
   };
   const gagal = (pesan) => {
+    if (renderDibatalkan) return batal();
     job.status = "gagal";
     job.pesan = pesan;
     setStatus("animator", "error", pesan);
   };
+  const batal = () => {
+    if (job.output) fs.rmSync(path.join(hasilDir, job.output), { force: true });
+    job.status = "dibatalkan";
+    job.pesan = "render dibatalkan";
+    setStatus("animator", "siap", "render dibatalkan");
+  };
+  const langkah = async (perintah, args, cwd, onBaris) => {
+    const { proses, selesai } = mulaiProses(perintah, args, cwd, onBaris);
+    prosesRender = proses;
+    const kode = await selesai;
+    prosesRender = null;
+    return kode;
+  };
 
   try {
     setStatus("animator", "kerja", `menyiapkan ${nama}`);
-    let kode = await jalankan("node", ["cek-inbox.js"], rootDir, catat);
+    let kode = await langkah("node", ["cek-inbox.js"], rootDir, catat);
+    if (renderDibatalkan) return batal();
     if (kode !== 0) return gagal("cek-inbox gagal");
-    kode = await jalankan("node", ["siapkan-episode.js", nama], rootDir, catat);
+    kode = await langkah("node", ["siapkan-episode.js", nama], rootDir, catat);
+    if (renderDibatalkan) return batal();
     if (kode !== 0) return gagal("siapkan-episode gagal");
+    if (preview.status !== "mati") preview.episode = nama;
 
     fs.mkdirSync(hasilDir, { recursive: true });
     const berkas = `${nama}-${stempelWaktu()}.mp4`;
@@ -160,7 +213,7 @@ async function jalankanRender(nama) {
     setStatus("animator", "kerja", "render 0%");
 
     let terakhir = -1;
-    kode = await jalankan(
+    kode = await langkah(
       "npm",
       ["run", "render", "--", "--output", path.join("hasil", berkas), "--overwrite=false", "--concurrency=1"],
       renderDir,
@@ -179,6 +232,7 @@ async function jalankanRender(nama) {
       }
     );
 
+    if (renderDibatalkan) return batal();
     if (kode !== 0 || !fs.existsSync(path.join(hasilDir, berkas))) return gagal("render gagal, lihat log");
     job.status = "selesai";
     job.persen = 100;
@@ -188,6 +242,68 @@ async function jalankanRender(nama) {
   } catch (e) {
     gagal("kesalahan: " + e.message);
   }
+}
+
+function batalkanRender() {
+  if (job.status !== "jalan") return false;
+  renderDibatalkan = true;
+  job.tahap = "membatalkan";
+  hentikanProses(prosesRender);
+  return true;
+}
+
+/* ---------- Preview (Remotion Studio) ---------- */
+const PREVIEW_PORT = Number(process.env.PREVIEW_PORT) || 4311;
+let preview = { status: "mati", episode: null, url: null, log: [], pesan: "" };
+let prosesPreview = null;
+let previewSibuk = false;
+
+async function siapkanPreview(nama) {
+  const log = [];
+  const catat = (b) => {
+    log.push(b);
+    if (log.length > 40) log.shift();
+  };
+  let kode = await jalankan("node", ["cek-inbox.js"], rootDir, catat);
+  if (kode === 0) kode = await jalankan("node", ["siapkan-episode.js", nama], rootDir, catat);
+  preview.log = log;
+  if (kode !== 0) throw new Error("gagal menyiapkan episode untuk preview");
+  preview.episode = nama;
+
+  if (prosesPreview) return;
+  preview.status = "menyalakan";
+  preview.url = null;
+  const preload = path.join(kantorDir, "preview-lokal.js").replace(/\\/g, "/");
+  const env = { ...process.env, NODE_OPTIONS: `${process.env.NODE_OPTIONS || ""} --require "${preload}"`.trim() };
+  const { proses, selesai } = mulaiProses(
+    "npx",
+    ["remotion", "studio", "--port", String(PREVIEW_PORT), "--no-open"],
+    renderDir,
+    (b) => {
+      preview.log.push(b);
+      if (preview.log.length > 40) preview.log.shift();
+      const m = /https?:\/\/(?:localhost|127\.0\.0\.1):(\d+)/.exec(b);
+      if (m && !preview.url) {
+        preview.url = `http://127.0.0.1:${m[1]}`;
+        preview.status = "siap";
+      }
+    },
+    env
+  );
+  prosesPreview = proses;
+  selesai.then((kodeKeluar) => {
+    if (prosesPreview !== proses) return;
+    prosesPreview = null;
+    const dimatikan = preview.status === "mematikan";
+    preview = { ...preview, status: "mati", url: null, pesan: dimatikan || !kodeKeluar ? "" : "preview berhenti, lihat log" };
+  });
+}
+
+function matikanPreview() {
+  if (!prosesPreview) return false;
+  preview.status = "mematikan";
+  hentikanProses(prosesPreview);
+  return true;
 }
 
 /* ---------- Penerimaan file ---------- */
@@ -345,6 +461,7 @@ async function tangani(req, res) {
     if (url === "/episodes.json") return kirimJson(res, daftarEpisode());
     if (url === "/hasil.json") return kirimJson(res, daftarHasil());
     if (url === "/api/job") return kirimJson(res, job);
+    if (url === "/api/preview") return kirimJson(res, preview);
 
     const hasil = /^\/hasil\/([A-Za-z0-9._-]+\.mp4)$/.exec(url);
     if (hasil) {
@@ -485,9 +602,38 @@ async function tangani(req, res) {
     return kirimJson(res, { ok: galat.length === 0, pesan: galat.join("; "), peringatan, temuan });
   }
 
+  if (url === "/api/batal" && metode === "POST") {
+    if (!batalkanRender()) return kirimJson(res, { ok: false, pesan: "tidak ada render yang berjalan" }, 409);
+    return kirimJson(res, { ok: true });
+  }
+
+  if (url === "/api/preview-mati" && metode === "POST") {
+    matikanPreview();
+    return kirimJson(res, { ok: true });
+  }
+
+  const pv = /^\/api\/preview\/([a-z0-9][a-z0-9-]*)$/.exec(url);
+  if (pv && metode === "POST" && NAMA_EPISODE.test(pv[1])) {
+    if (job.status === "jalan") return kirimJson(res, { ok: false, pesan: "tunggu render selesai atau batalkan dulu" }, 409);
+    if (previewSibuk) return kirimJson(res, { ok: false, pesan: "preview sedang disiapkan" }, 409);
+    if (!fs.existsSync(path.join(inboxDir, pv[1], "naskah.json"))) {
+      return kirimJson(res, { ok: false, pesan: "episode atau naskah tidak ditemukan" }, 404);
+    }
+    previewSibuk = true;
+    try {
+      await siapkanPreview(pv[1]);
+      return kirimJson(res, { ok: true, preview });
+    } catch (e) {
+      return kirimJson(res, { ok: false, pesan: e.message }, 500);
+    } finally {
+      previewSibuk = false;
+    }
+  }
+
   const rd = /^\/api\/render\/([a-z0-9][a-z0-9-]*)$/.exec(url);
   if (rd && metode === "POST" && NAMA_EPISODE.test(rd[1])) {
     if (job.status === "jalan") return kirimJson(res, { ok: false, pesan: "sedang ada render berjalan" }, 409);
+    if (previewSibuk) return kirimJson(res, { ok: false, pesan: "preview sedang disiapkan, coba lagi sebentar" }, 409);
     if (!fs.existsSync(path.join(inboxDir, rd[1], "naskah.json"))) {
       return kirimJson(res, { ok: false, pesan: "episode atau naskah tidak ditemukan" }, 404);
     }

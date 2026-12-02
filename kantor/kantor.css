@@ -98,9 +98,11 @@ input[type="text"], select { font: inherit; color: var(--teks); background: #0b1
 textarea { font: inherit; font-size: 13px; color: var(--teks); background: #0b1022; border: 1px solid var(--garis); border-radius: 10px; padding: 8px 12px; resize: vertical; }
 input[type="file"] { font-size: 13px; color: var(--teks); }
 button.utama { background: #4c2fb0; border-color: #a78bfa; font-weight: 600; }
+button.bahaya { background: #5b1a24; border-color: #f87171; font-weight: 600; }
+.pesan-preview a { color: #c4b5fd; margin-left: 6px; }
 button:disabled { opacity: 0.5; cursor: not-allowed; }
-.baris { display: flex; gap: 10px; }
-.baris select { flex: 1; min-width: 0; }
+.baris { display: flex; gap: 10px; flex-wrap: wrap; }
+.baris select { flex: 1; min-width: 140px; }
 .batang { height: 10px; border-radius: 999px; background: #0b1022; border: 1px solid var(--garis); overflow: hidden; margin: 14px 0 4px; }
 #batangIsi { height: 100%; width: 0; background: linear-gradient(90deg, #a78bfa, #4ade80); transition: width 0.5s; }
 .panel h2.sub { margin-top: 18px; }

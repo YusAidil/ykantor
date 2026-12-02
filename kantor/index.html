@@ -66,8 +66,11 @@
           <h2>Render video</h2>
           <div class="baris">
             <select id="pilihEpisode" aria-label="Episode yang dirender"></select>
+            <button id="tombolPreview" type="button">Preview</button>
             <button id="tombolRender" type="button" class="utama">Render</button>
+            <button id="tombolBatal" type="button" class="bahaya" hidden>Batal</button>
           </div>
+          <p id="pesanPreview" class="kecil" role="status">Preview: cek hasil di Remotion Studio sebelum render. Kirim ulang kode, preview ikut diperbarui.</p>
           <div class="batang"><div id="batangIsi"></div></div>
           <p id="pesanRender" class="kecil" role="status">Belum ada render.</p>
           <pre id="logRender" hidden></pre>

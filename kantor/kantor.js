@@ -256,7 +256,12 @@ const tombolRenderEl = document.getElementById("tombolRender");
 const pesanRenderEl = document.getElementById("pesanRender");
 const batangEl = document.getElementById("batangIsi");
 const logEl = document.getElementById("logRender");
+const tombolPreviewEl = document.getElementById("tombolPreview");
+const tombolBatalEl = document.getElementById("tombolBatal");
+const pesanPreviewEl = document.getElementById("pesanPreview");
 let jobJalan = false;
+let previewData = { status: "mati", episode: null, url: null };
+let previewSibuk = false;
 
 function tulisPesan(el, teks, ok) {
   el.textContent = teks;
@@ -356,6 +361,10 @@ formEl.addEventListener("submit", async (ev) => {
     tulisPesan(pesanFormEl, `Tersimpan: ${hasil.join(" + ")}${durasi}.${[...peringatan, ...sisa].map((p) => " ⚠ " + p + ".").join("")}`, true);
     pilihEl.dataset.pilih = nama;
     ambil();
+    if (previewData.status !== "mati" && previewData.episode === nama) {
+      await mulaiPreview(nama);
+      pesanFormEl.textContent += " Preview diperbarui (refresh halaman preview jika belum berubah).";
+    }
   } catch (e) {
     tulisPesan(pesanFormEl, e.message, false);
   } finally {
@@ -391,8 +400,88 @@ function isiPilihan(daftar) {
     if (siap.some((e) => e.episode === lama)) pilihEl.value = lama;
   }
   delete pilihEl.dataset.pilih;
-  tombolRenderEl.disabled = jobJalan || !siap.length;
+  aturTombol();
 }
+
+function aturTombol() {
+  const adaPilihan = !!pilihEl.value;
+  tombolRenderEl.disabled = jobJalan || previewSibuk || !adaPilihan;
+  tombolPreviewEl.disabled = jobJalan || previewSibuk || !adaPilihan;
+  tombolBatalEl.hidden = !jobJalan;
+}
+
+async function mulaiPreview(nama) {
+  previewSibuk = true;
+  aturTombol();
+  tulisPesan(pesanPreviewEl, `Menyiapkan preview ${nama}... (pertama kali bisa 1 menit)`);
+  try {
+    const r = await panggil(`/api/preview/${nama}`, { method: "POST" });
+    previewData = r.preview;
+    tampilkanPreview();
+  } catch (e) {
+    tulisPesan(pesanPreviewEl, "Preview gagal: " + e.message, false);
+  } finally {
+    previewSibuk = false;
+    aturTombol();
+  }
+}
+
+function tampilkanPreview() {
+  const p = previewData;
+  pesanPreviewEl.classList.add("pesan-preview");
+  if (p.status === "siap" && p.url) {
+    pesanPreviewEl.classList.remove("pesan-gagal");
+    pesanPreviewEl.classList.add("pesan-ok");
+    pesanPreviewEl.innerHTML =
+      `Preview ${escapeHtml(p.episode || "")} siap.` +
+      `<a href="${escapeHtml(p.url)}" target="_blank" rel="noopener">Buka preview</a>` +
+      `<a href="#" id="tutupPreview">Tutup preview</a>`;
+    document.getElementById("tutupPreview").addEventListener("click", async (ev) => {
+      ev.preventDefault();
+      try {
+        await panggil("/api/preview-mati", { method: "POST" });
+      } catch {}
+      cekPreview();
+    });
+  } else if (p.status === "menyalakan") {
+    tulisPesan(pesanPreviewEl, `Menyalakan preview ${p.episode || ""}... (pertama kali bisa 1 menit)`);
+  } else if (p.status === "mematikan") {
+    tulisPesan(pesanPreviewEl, "Menutup preview...");
+  } else if (!previewSibuk) {
+    if (p.pesan) tulisPesan(pesanPreviewEl, "Preview: " + p.pesan, false);
+    else tulisPesan(pesanPreviewEl, "Preview: cek hasil di Remotion Studio sebelum render. Kirim ulang kode, preview ikut diperbarui.");
+  }
+}
+
+async function cekPreview() {
+  if (demo) return;
+  try {
+    const r = await fetch("/api/preview", { cache: "no-store" });
+    if (!r.ok) return;
+    const p = await r.json();
+    const berubah = p.status !== previewData.status || p.url !== previewData.url || p.episode !== previewData.episode || p.pesan !== previewData.pesan;
+    previewData = p;
+    if (berubah) tampilkanPreview();
+  } catch {}
+}
+
+tombolPreviewEl.addEventListener("click", () => {
+  if (pilihEl.value) mulaiPreview(pilihEl.value);
+});
+
+tombolBatalEl.addEventListener("click", async () => {
+  if (!confirm("Batalkan render yang sedang berjalan? File MP4 yang belum jadi akan dihapus.")) return;
+  tombolBatalEl.disabled = true;
+  try {
+    await panggil("/api/batal", { method: "POST" });
+    tulisPesan(pesanRenderEl, "Membatalkan render...");
+  } catch (e) {
+    tulisPesan(pesanRenderEl, e.message, false);
+  } finally {
+    tombolBatalEl.disabled = false;
+    cekJob();
+  }
+});
 
 tombolRenderEl.addEventListener("click", async () => {
   const nama = pilihEl.value;
@@ -423,7 +512,9 @@ async function cekJob() {
     if (j.status === "jalan") tulisPesan(pesanRenderEl, `Render ${j.episode}: ${j.tahap} ${j.persen}%`);
     else if (j.status === "selesai") tulisPesan(pesanRenderEl, `Selesai: ${j.pesan}`, true);
     else if (j.status === "gagal") tulisPesan(pesanRenderEl, `Gagal: ${j.pesan}`, false);
-    tombolRenderEl.disabled = jobJalan || !pilihEl.value;
+    else if (j.status === "dibatalkan") tulisPesan(pesanRenderEl, `Render ${j.episode} dibatalkan.`, false);
+    if (j.status === "dibatalkan") batangEl.style.width = "0%";
+    aturTombol();
   } catch {}
 }
 
@@ -457,3 +548,5 @@ cekJob();
 ambilHasil();
 setInterval(cekJob, 1500);
 setInterval(ambilHasil, 5000);
+cekPreview();
+setInterval(cekPreview, 2000);
