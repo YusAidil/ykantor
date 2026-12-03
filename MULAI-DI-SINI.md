@@ -59,17 +59,39 @@ hasil baru ada di `render-video/hasil/`. Transkrip tidak dibuat otomatis. Kode `
 di laptop, jadi pakai hanya kode yang kamu percaya. Video tidak otomatis dikirim ke AI; periksa
 privasi sebelum membagikannya ke layanan lain.
 
-## 3. Minta AI membuat naskah atau kode
+## 3. Pertama kali menyiapkan AI
 
-- Untuk membuat naskah, beri AI topik, bahasa, nada, dan durasi yang diinginkan. Pastikan
-  naskahnya sesuai sebelum meminta AI membuat kode.
-- Untuk membuat tampilan khusus, lampirkan skill
-  [`skills/ykantor-video-studio/SKILL.md`](skills/ykantor-video-studio/SKILL.md) dan ikuti
-  [`PROMPT-AI.md`](PROMPT-AI.md). Lampirkan contoh kode dasar bila perlu.
-- Kode buatan AI adalah opsional. Tanpa mengunggah `Root.tsx` dan `VideoSaya.tsx`, ykantor
-  memakai tampilan video bawaan.
-- Kode `.tsx` dijalankan di laptop saat preview/render. Periksa dan jalankan hanya kode yang
-  kamu percaya.
+Siapkan dari awal, jangan menunggu terkena limit:
+
+1. Buat folder kerja untuk satu video. Salin [`contoh/PROGRES.md`](contoh/PROGRES.md) ke
+   folder itu. Salinan masih kosong; nanti AI membantu mengisinya.
+2. Buka chat baru di Claude, ChatGPT, Gemini, atau AI pilihanmu. Lampirkan **dua file utama**:
+   [skill `SKILL.md`](skills/ykantor-video-studio/SKILL.md) dan salinan **`PROGRES.md`**.
+   Skill adalah aturan kerja; progres adalah catatan supaya bisa pindah AI.
+3. Tambahkan bahan sesuai pekerjaan:
+   - **Naskah baru:** tulis topik, bahasa, gaya, dan durasi target.
+   - **Kode video baru:** lampirkan naskah yang disetujui serta contoh
+     [`Root.tsx`](contoh/kode-dasar/Root.tsx) dan
+     [`VideoSaya.tsx`](contoh/kode-dasar/VideoSaya.tsx).
+   - **Edit MP4 kode:** lampirkan contoh [`EditSaya.tsx`](contoh/edit-kode/EditSaya.tsx),
+     tempel hasil **Salin info untuk AI**, lalu jelaskan efek dan naskah bertimestamp jika ada.
+     Tidak perlu Root, VideoSaya, atau JSON.
+   - **Edit MP4 JSON:** lampirkan contoh
+     [`rencana-edit-video.json`](contoh/rencana-edit-video.json) dan info proyek.
+4. Buka [`PROMPT-AI.md`](PROMPT-AI.md) **bagian 0**, salin **prompt pembuka**, isi bagian
+   `[...]`, lalu kirim. AI diminta membaca aturan dan mengisi progres sebelum membuat kode.
+5. Simpan progres yang sudah diisi. Lanjutkan dengan prompt A/B/E/F sesuai pekerjaan.
+   Setiap selesai naskah, kode, atau revisi penting, simpan file hasil dan progres terbaru.
+
+**Skill dan progres dilampirkan ke AI, bukan diunggah ke dashboard ykantor.** Kamu tidak perlu
+mengunggah seluruh folder program. Di Claude boleh memakai **Proyek baru**, tetapi chat biasa
+juga bisa. Jika tidak ada fitur lampiran, tempel isi file beserta namanya.
+
+Setelah AI memberikan kode, unggah kode itu ke ykantor dan lakukan preview. Kabari AI hasil
+preview atau pesan galatnya agar catatan progres sesuai kenyataan. File di AI tidak otomatis
+tersimpan di laptop. Kode `.tsx` dijalankan lokal, jadi pakai hanya kode yang kamu percaya.
+
+Kode buatan AI tetap opsional; video baru tanpa kode tambahan memakai tampilan bawaan.
 
 ## 4. Kalau AI terkena limit atau pindah akun
 

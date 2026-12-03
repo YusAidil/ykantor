@@ -17,6 +17,8 @@ Format versi: `MAYOR.MINOR.PATCH`. Unduh versi tertentu di halaman
 - Skill, prompt (bagian E dan F), dan contoh agar AI terpisah dapat membantu menyiapkan edit.
 - Panduan dan prompt terpisah untuk menyimpan progres, melanjutkan di AI lain, atau menyusun
   ulang catatan jika limit sudah terlanjur habis.
+- Setup AI dari chat pertama: daftar lampiran per jenis pekerjaan, prompt pembuka, serta
+  kebiasaan menyimpan progres dan kode sebelum terkena limit.
 
 ## v1.2.1 (2 Desember 2026)
 

@@ -2,8 +2,10 @@
 
 > Salin file ini ke folder kerja episode atau proyek edit dan ubah nilainya setiap kali pekerjaan berubah.
 > File ini adalah ringkasan portabel untuk melanjutkan pekerjaan di chat, AI, atau akun lain.
-> Tidak harus diisi sendiri: lampirkan salinannya di chat AI lama, lalu salin prompt **D1** dari
-> [PROMPT-AI.md](../PROMPT-AI.md). Jika AI sudah terkena limit, gunakan prompt **D3**.
+> Baru mulai? Lampirkan salinannya bersama skill ke AI dan gunakan **prompt pembuka bagian 0**
+> di [PROMPT-AI.md](../PROMPT-AI.md). Tidak harus diisi sendiri.
+> Sudah bekerja? Gunakan prompt **D1** untuk memperbarui catatan; jika sudah kena limit,
+> gunakan **D3**. Untuk melanjutkan di AI baru, gunakan **D2**.
 > Simpan jawaban AI sebagai `PROGRES.md`; template ini tidak terisi otomatis.
 
 ## Identitas

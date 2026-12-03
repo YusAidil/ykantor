@@ -1,20 +1,91 @@
 # Prompt AI untuk ykantor
 
 Pakai prompt siap salin ini di Claude, ChatGPT, Gemini, atau AI lain. Jika AI tidak mendukung
-*skill*, lampirkan atau tempel isi skill bersama prompt. Caranya:
+*skill*, lampirkan atau tempel isi skill bersama prompt. **Baru mulai? Ikuti bagian 0 dulu.**
+Sudah punya proyek dan ingin pindah AI? Langsung ke bagian D.
 
-1. Buka [`skills/ykantor-video-studio/SKILL.md`](skills/ykantor-video-studio/SKILL.md), salin
-   semua isinya, lalu tempel ke chat AI (atau lampirkan berkasnya). Jika skill diperbarui,
-   kirim ulang versi terbarunya; AI lain tidak otomatis membaca perubahan di laptopmu.
-2. Untuk membuat video baru, lampirkan juga contoh
-   [`contoh/kode-dasar/Root.tsx`](contoh/kode-dasar/Root.tsx) dan
-   [`contoh/kode-dasar/VideoSaya.tsx`](contoh/kode-dasar/VideoSaya.tsx). Untuk edit MP4,
-   lampirkan [`contoh/rencana-edit-video.json`](contoh/rencana-edit-video.json) (mode JSON) atau
-   [`contoh/edit-kode/EditSaya.tsx`](contoh/edit-kode/EditSaya.tsx) (mode kode).
-3. Untuk pekerjaan yang mungkin dilanjutkan nanti, salin
-   [`contoh/PROGRES.md`](contoh/PROGRES.md) ke folder kerja episode atau proyek edit sebagai
-   `PROGRES.md`.
-4. Salin salah satu prompt di bawah, ubah bagian dalam `[...]`, lalu kirim.
+## 0. Setup AI dari awal (cukup sekali per proyek)
+
+### Langkah 1: siapkan dua file utama
+
+Buat folder kerja di laptop untuk satu video, misalnya `Proyek-Video-Saya`. Salin template
+[`contoh/PROGRES.md`](contoh/PROGRES.md) ke folder itu. Biarkan template asli tetap kosong
+agar bisa dipakai untuk video lain.
+
+| File yang dilampirkan ke AI | Gunanya |
+|---|---|
+| [`SKILL.md`](skills/ykantor-video-studio/SKILL.md) | Buku aturan agar AI membuat naskah/kode yang sesuai ykantor. |
+| Salinan [`PROGRES.md`](contoh/PROGRES.md) | Buku catatan proyek. Untuk proyek baru, boleh masih kosong; AI akan membantu mengisinya dari awal. |
+
+### Langkah 2: buka chat dan lampirkan file
+
+Buka chat baru di AI pilihanmu. Tekan tombol lampiran (biasanya **+** atau ikon penjepit),
+lalu pilih dua file di atas. Tidak wajib memasang skill melalui Settings: melampirkan
+`SKILL.md` dan meminta AI membacanya sudah cukup untuk alur ini.
+
+Di Claude, kamu boleh memilih **Proyek → Proyek baru**, memberi nama proyek, lalu menambahkan
+file ke proyek atau melampirkannya di chat proyek tersebut. Proyek ini opsional.
+Jika AI tidak mendukung lampiran, tempel isi setiap file dan tulis nama filenya.
+
+### Langkah 3: tambahkan bahan sesuai pekerjaan
+
+Pilih **satu** baris yang sesuai, bukan mengunggah semua contoh sekaligus:
+
+| Pekerjaanmu | Bahan tambahan untuk AI |
+|---|---|
+| Membuat naskah dari nol | Tulis topik, bahasa, gaya, dan durasi target di chat. Belum perlu file kode. |
+| Membuat kode video baru | Naskah yang sudah disetujui, contoh [`Root.tsx`](contoh/kode-dasar/Root.tsx) dan [`VideoSaya.tsx`](contoh/kode-dasar/VideoSaya.tsx). Jika sudah ada, sertakan `durasi.json` hasil ykantor; jangan mengisinya sendiri. |
+| Mengedit MP4 dengan kode bebas | Contoh [`EditSaya.tsx`](contoh/edit-kode/EditSaya.tsx), hasil tombol **Salin info untuk AI** di dashboard, naskah/transkrip bertimestamp jika memakai caption, dan efek yang diinginkan. |
+| Mengedit MP4 dengan JSON sederhana | Contoh [`rencana-edit-video.json`](contoh/rencana-edit-video.json), hasil **Salin info untuk AI**, serta teks/efek dan waktu yang diinginkan. |
+
+Untuk edit MP4, simpan dulu video dan audio tambahan (jika ada) di dashboard, lalu salin info
+proyeknya. Video/audio tidak otomatis dikirim ke AI. Bagikan medianya hanya jika diperlukan,
+AI dapat membacanya, dan kamu setuju dengan kebijakan privasinya. Tanpa akses video atau
+transkrip, AI tidak boleh menebak isi atau waktu ucapannya.
+
+Mode `EditSaya.tsx` **tidak memerlukan** `Root.tsx`, `VideoSaya.tsx`, atau rencana JSON.
+Jangan unggah seluruh folder aplikasi, `node_modules`, password, token, atau kunci API ke AI.
+
+### Langkah 4: kirim prompt pembuka ini
+
+Ganti bagian `[...]`, lalu tempel di chat yang sudah diberi lampiran:
+
+```text
+Saya baru mulai memakai ykantor. Baca SKILL.md dan template PROGRES.md yang saya lampirkan.
+
+Nama proyek: [nama videomu].
+Pekerjaan: [membuat naskah / membuat kode video baru / edit MP4 kode / edit MP4 JSON].
+Tujuan dan gaya: [jelaskan hasil yang diinginkan].
+Bahan, naskah, atau info video: [tempel bahan di sini atau tulis apa yang sudah dilampirkan].
+
+Bantu saya menyiapkan proyek ini:
+1. Ringkas bahan yang tersedia dan sebutkan bahan penting yang masih kurang.
+2. Isi PROGRES.md dari informasi yang benar-benar ada. Tandai pekerjaan yang belum dimulai,
+   keputusan yang belum disetujui, dan pemeriksaan yang belum dijalankan. Jangan mengarang.
+3. Berikan PROGRES.md lengkap untuk saya simpan dan tulis langkah berikutnya dengan sederhana.
+   Jangan buat kode dulu pada tahap setup ini.
+4. Setelah setiap tahap penting berikutnya, berikan PROGRES.md terbaru dan semua file hasil
+   yang berubah secara lengkap, supaya bisa saya simpan dan pindahkan jika terkena limit.
+   Jangan mengaku menyimpan file di laptop saya atau menjalankan preview/render jika belum.
+```
+
+### Langkah 5: mulai bekerja dan simpan hasilnya
+
+1. Simpan `PROGRES.md` yang sudah diisi AI ke folder kerjamu. Setelah setup, pilih prompt
+   **A** untuk naskah, **B** untuk kode video baru, **E** untuk edit JSON, atau **F** untuk
+   edit kode.
+2. Setiap selesai tahap penting, unduh/simpan file hasil **dan** `PROGRES.md` terbaru.
+   Jangan menunggu sampai limit habis. Kalau AI hanya memberi teks, cara menyimpannya ada
+   di bagian D1.
+3. Unggah hasil naskah/kode/rencana ke dashboard sesuai jenis proyek, lalu lakukan preview.
+   Beri tahu AI hasil yang benar-benar kamu lihat atau kirim pesan galatnya. AI tidak
+   otomatis melihat preview di laptopmu.
+4. Jika pindah chat, AI, atau akun, bawa skill terbaru, progres yang sudah diisi, dan semua
+   file hasil terbaru. Gunakan prompt **D2**; jika belum sempat menyimpan progres, gunakan **D3**.
+
+**Bedakan tempat mengunggahnya:** skill dan progres untuk AI, bukan untuk dashboard.
+Dashboard menerima bahan video dan file hasil sesuai modenya. File di AI dan di laptop tidak
+otomatis tersinkron; unggah ulang versi terbaru jika berubah, termasuk skill yang diperbarui.
 
 ## A. Buat naskah dari topik
 
