@@ -63,6 +63,40 @@
           </form>
         </div>
         <div class="panel">
+          <h2>Edit video MP4 dengan AI</h2>
+          <form id="formEditVideo" autocomplete="off">
+            <label>Nama proyek edit
+              <input id="inNamaEdit" type="text" value="video-001" pattern="[a-z0-9][a-z0-9\-]{0,39}" required />
+            </label>
+            <label>Video sumber MP4 (maksimal 2 GB)
+              <input id="inVideoSumber" type="file" accept=".mp4,video/mp4" />
+            </label>
+            <p class="kecil">Simpan video dahulu. File asli tidak diubah. Untuk mengganti video sumber, gunakan nama proyek baru. Ketik nama proyek yang sudah ada untuk melihat info videonya lagi.</p>
+            <label>Rencana motion graphic dari AI (.json)
+              <input id="inRencanaEdit" type="file" accept=".json,application/json" />
+            </label>
+            <p class="kecil">Mode sederhana: minta AI membuat rencana sesuai <code>PROMPT-AI.md</code> bagian E, lalu simpan JSON-nya di sini. Tidak perlu mengedit timeline.</p>
+            <label>Audio tambahan: musik / efek suara (.mp3, .wav, .m4a; opsional, boleh banyak)
+              <input id="inAudioEdit" type="file" accept=".mp3,.wav,.m4a,audio/*" multiple />
+            </label>
+            <p class="kecil">Nama file dipakai AI untuk memanggil audio (mis. <code>musik.mp3</code>). Nama diubah otomatis ke huruf kecil. Unggah file dengan nama sama untuk mengganti. Pakai hanya audio yang boleh Anda gunakan.</p>
+            <label>Kode edit bebas dari AI: <code>EditSaya.tsx</code> + berkas pendukung (opsional)
+              <input id="inKodeEdit" type="file" accept=".tsx,.ts" multiple />
+            </label>
+            <p class="kecil">Mode bebas (<code>PROMPT-AI.md</code> bagian F): zoom ke titik, pan, getar, transisi, caption, color grade, musik, dll. Mengunggah <code>EditSaya.tsx</code> mengganti set kode lama. Kode dijalankan di laptop Anda; pakai hanya kode yang Anda percaya.</p>
+            <label>Naskah / transkrip video (opsional, hanya untuk AI)
+              <textarea id="inNaskahEdit" rows="4" placeholder="0:00-0:03 Halo semuanya...&#10;0:03-0:07 Hari ini kita..."></textarea>
+            </label>
+            <p class="kecil">Tidak dikirim ke mana pun; ikut tersalin lewat tombol "Salin info untuk AI" agar caption dan efek sesuai isi video.</p>
+            <div class="baris">
+              <button id="tombolSimpanEdit" type="submit">Simpan bahan edit</button>
+              <button id="tombolSalinInfo" type="button" disabled>Salin info untuk AI</button>
+            </div>
+            <p id="pesanEdit" class="kecil" role="status"></p>
+            <pre id="infoEdit" hidden></pre>
+          </form>
+        </div>
+        <div class="panel">
           <h2>Render video</h2>
           <div class="baris">
             <select id="pilihEpisode" aria-label="Episode yang dirender"></select>
@@ -70,7 +104,7 @@
             <button id="tombolRender" type="button" class="utama">Render</button>
             <button id="tombolBatal" type="button" class="bahaya" hidden>Batal</button>
           </div>
-          <p id="pesanPreview" class="kecil" role="status">Preview: cek hasil di Remotion Studio sebelum render. Kirim ulang kode, preview ikut diperbarui.</p>
+          <p id="pesanPreview" class="kecil" role="status">Preview: pilih episode atau proyek edit MP4 untuk memeriksa hasil sebelum render.</p>
           <div class="batang"><div id="batangIsi"></div></div>
           <p id="pesanRender" class="kecil" role="status">Belum ada render.</p>
           <pre id="logRender" hidden></pre>

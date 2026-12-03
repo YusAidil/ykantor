@@ -3,6 +3,21 @@
 Format versi: `MAYOR.MINOR.PATCH`. Unduh versi tertentu di halaman
 [Releases](https://github.com/YusAidil/ykantor/releases).
 
+## Belum dirilis
+
+- Editor MP4 lokal berbasis rencana JSON untuk grafis animasi dan zoom, dengan preview serta
+  pembatalan render.
+- Audio tambahan (musik/SFX `.mp3`, `.wav`, `.m4a`) dengan waktu, volume, fade, loop, dan
+  pengaturan volume suara asli.
+- Mode edit bebas dengan kode `EditSaya.tsx`: zoom ke titik, getar, flash, caption, color grade,
+  potong/freeze, dan ukuran/durasi hasil yang bisa diatur. Dilengkapi contoh siap pakai.
+- Mode kode mengikuti resolusi video sumber meskipun melebihi 3840 piksel jika ukuran tidak
+  diatur khusus dalam kode.
+- Kolom naskah/transkrip yang ikut disalin ke info AI agar caption mengikuti naskah pengguna.
+- Skill, prompt (bagian E dan F), dan contoh agar AI terpisah dapat membantu menyiapkan edit.
+- Panduan dan prompt terpisah untuk menyimpan progres, melanjutkan di AI lain, atau menyusun
+  ulang catatan jika limit sudah terlanjur habis.
+
 ## v1.2.1 (2 Desember 2026)
 
 - Tambah panduan pemula satu halaman untuk memasang ykantor, membuat/render video, memakai AI,

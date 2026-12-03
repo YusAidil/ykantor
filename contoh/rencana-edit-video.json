@@ -1,0 +1,38 @@
+{
+  "versi": 1,
+  "grafis": [
+    {
+      "mulai": 0.2,
+      "selesai": 2,
+      "jenis": "judul",
+      "teks": "Cerita dimulai",
+      "posisi": "atas",
+      "warna": "#4DCCFF",
+      "animasi": "geser"
+    },
+    {
+      "mulai": 2.1,
+      "selesai": 4.8,
+      "jenis": "kartu",
+      "teks": "Poin utama",
+      "subteks": "Sesuaikan dengan isi video",
+      "posisi": "bawah",
+      "warna": "#FFC85C",
+      "animasi": "muncul"
+    }
+  ],
+  "zoom": [
+    {
+      "mulai": 0,
+      "selesai": 3.8,
+      "awal": 1,
+      "akhir": 1.08
+    },
+    {
+      "mulai": 3.8,
+      "selesai": 4.8,
+      "awal": 1.08,
+      "akhir": 1
+    }
+  ]
+}

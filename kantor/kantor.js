@@ -200,12 +200,18 @@ let demo = false;
 async function ambil() {
   if (demo) return;
   try {
-    const [s, e] = await Promise.all([fetch("/status.json", { cache: "no-store" }), fetch("/episodes.json", { cache: "no-store" })]);
-    if (!s.ok || !e.ok) throw new Error("gagal");
+    const [s, e, v] = await Promise.all([
+      fetch("/status.json", { cache: "no-store" }),
+      fetch("/episodes.json", { cache: "no-store" }),
+      fetch("/edits.json", { cache: "no-store" }),
+    ]);
+    if (!s.ok || !e.ok || !v.ok) throw new Error("gagal");
     terapkanStatus(await s.json());
     const daftar = await e.json();
     terapkanEpisode(daftar);
-    isiPilihan(daftar);
+    daftarEditTerakhir = await v.json();
+    isiPilihan(daftar, daftarEditTerakhir);
+    tampilkanInfoEdit();
     setSambungan(true);
   } catch {
     setSambungan(false);
@@ -259,8 +265,15 @@ const logEl = document.getElementById("logRender");
 const tombolPreviewEl = document.getElementById("tombolPreview");
 const tombolBatalEl = document.getElementById("tombolBatal");
 const pesanPreviewEl = document.getElementById("pesanPreview");
+const formEditEl = document.getElementById("formEditVideo");
+const pesanEditEl = document.getElementById("pesanEdit");
+const infoEditEl = document.getElementById("infoEdit");
+const tombolSalinInfoEl = document.getElementById("tombolSalinInfo");
+const inputNamaEditEl = document.getElementById("inNamaEdit");
+const naskahEditEl = document.getElementById("inNaskahEdit");
+let daftarEditTerakhir = [];
 let jobJalan = false;
-let previewData = { status: "mati", episode: null, url: null };
+let previewData = { status: "mati", episode: null, jenis: null, url: null };
 let previewSibuk = false;
 
 function tulisPesan(el, teks, ok) {
@@ -361,14 +374,149 @@ formEl.addEventListener("submit", async (ev) => {
     tulisPesan(pesanFormEl, `Tersimpan: ${hasil.join(" + ")}${durasi}.${[...peringatan, ...sisa].map((p) => " ⚠ " + p + ".").join("")}`, true);
     pilihEl.dataset.pilih = nama;
     ambil();
-    if (previewData.status !== "mati" && previewData.episode === nama) {
-      await mulaiPreview(nama);
-      pesanFormEl.textContent += " Preview diperbarui (refresh halaman preview jika belum berubah).";
+    if (previewData.status !== "mati" && previewData.jenis === "episode" && previewData.episode === nama) {
+      if (await mulaiPreview(nama)) pesanFormEl.textContent += " Preview diperbarui (refresh halaman preview jika belum berubah).";
     }
   } catch (e) {
     tulisPesan(pesanFormEl, e.message, false);
   } finally {
     tombol.disabled = false;
+  }
+});
+
+function namaAudioAman(nama) {
+  const m = /^(.*)\.(mp3|wav|m4a)$/i.exec(nama);
+  if (!m) return null;
+  const dasar = m[1].toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^[^a-z0-9]+/, "").slice(0, 40);
+  return dasar ? `${dasar}.${m[2].toLowerCase()}` : null;
+}
+
+function tampilkanInfoEdit() {
+  const nama = inputNamaEditEl.value.trim();
+  const edit = daftarEditTerakhir.find((item) => item.nama === nama && item.adaVideo);
+  infoEditEl.hidden = !edit;
+  tombolSalinInfoEl.disabled = !edit;
+  if (!edit) {
+    infoEditEl.textContent = "";
+    return;
+  }
+  const info = edit.info;
+  const audio = Object.entries(edit.audio || {});
+  const baris = [
+    `Proyek: ${nama}`,
+    `Durasi: ${info.durasiDtk} detik`,
+    `Ukuran: ${info.lebar}x${info.tinggi}`,
+    `FPS: ${info.fps}`,
+    `Audio asli video: ${info.adaAudio ? "ada" : "tidak ada"}`,
+    `Audio tambahan: ${audio.length ? audio.map(([f, a]) => `${f} (${a.durasiDtk.toFixed(2)} detik)`).join(", ") : "belum ada"}`,
+    `Kode edit bebas: ${edit.kode && edit.kode.length ? edit.kode.join(", ") : "belum ada"}`,
+  ];
+  const naskah = naskahEditEl.value.trim();
+  if (naskah) baris.push("", "Naskah / transkrip:", naskah);
+  infoEditEl.textContent = baris.join("\n");
+}
+
+inputNamaEditEl.addEventListener("input", tampilkanInfoEdit);
+naskahEditEl.addEventListener("input", tampilkanInfoEdit);
+
+formEditEl.addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const nama = inputNamaEditEl.value.trim();
+  const inputVideo = document.getElementById("inVideoSumber");
+  const inputRencana = document.getElementById("inRencanaEdit");
+  const inputAudio = document.getElementById("inAudioEdit");
+  const inputKode = document.getElementById("inKodeEdit");
+  const video = inputVideo.files[0];
+  const rencana = inputRencana.files[0];
+  const audioBaru = [...inputAudio.files];
+  const kodeBaru = [...inputKode.files];
+  if (!NAMA_SAH.test(nama)) return tulisPesan(pesanEditEl, "Nama proyek: huruf kecil, angka, dan tanda minus saja.", false);
+  if (!video && !rencana && !audioBaru.length && !kodeBaru.length) {
+    return tulisPesan(pesanEditEl, "Pilih video MP4, audio, rencana JSON, dan/atau kode edit.", false);
+  }
+  if (video && !/\.mp4$/i.test(video.name)) return tulisPesan(pesanEditEl, "Video sumber harus berupa file .mp4.", false);
+  if (video && video.size > 2 * 1024 * 1024 * 1024) return tulisPesan(pesanEditEl, "Video melebihi batas 2 GB.", false);
+  if (rencana && rencana.size > 256 * 1024) return tulisPesan(pesanEditEl, "Rencana edit melebihi 256 KB.", false);
+  const salahAudio = audioBaru.find((f) => !namaAudioAman(f.name) || f.size > 200 * 1024 * 1024);
+  if (salahAudio) return tulisPesan(pesanEditEl, `Audio ${salahAudio.name}: harus .mp3/.wav/.m4a, maksimal 200 MB.`, false);
+  const salahKode = kodeBaru.find((f) => !/^[A-Za-z][A-Za-z0-9_-]{0,39}\.tsx?$/.test(f.name) || f.size > 512 * 1024);
+  if (salahKode) return tulisPesan(pesanEditEl, `Kode ${salahKode.name}: nama harus huruf/angka (mis. Efek.tsx), maksimal 512 KB.`, false);
+  if (kodeBaru.length && !kodeBaru.some((f) => f.name === "EditSaya.tsx")) {
+    const proyek = daftarEditTerakhir.find((item) => item.nama === nama);
+    if (!proyek || !proyek.adaKode) return tulisPesan(pesanEditEl, "Sertakan EditSaya.tsx bersama berkas pendukungnya.", false);
+  }
+  let isiRencana;
+  if (rencana) {
+    try {
+      isiRencana = await rencana.text();
+      JSON.parse(isiRencana);
+    } catch {
+      return tulisPesan(pesanEditEl, "Rencana edit bukan JSON yang valid.", false);
+    }
+  }
+  const tombol = document.getElementById("tombolSimpanEdit");
+  const tersimpan = [];
+  tombol.disabled = true;
+  try {
+    if (video) {
+      tulisPesan(pesanEditEl, "Menyimpan dan memeriksa video MP4. File besar bisa memakan waktu...");
+      await panggil(`/api/edit/${nama}/video`, { method: "PUT", body: video });
+      inputVideo.value = "";
+      tersimpan.push("video");
+    }
+    if (audioBaru.length) {
+      const namaAudio = [];
+      for (const f of audioBaru) {
+        const berkas = namaAudioAman(f.name);
+        tulisPesan(pesanEditEl, `Menyimpan audio ${berkas}...`);
+        await panggil(`/api/edit/${nama}/audio?nama=${encodeURIComponent(berkas)}`, { method: "PUT", body: f });
+        namaAudio.push(berkas);
+      }
+      inputAudio.value = "";
+      tersimpan.push(`audio (${namaAudio.join(", ")})`);
+    }
+    if (rencana) {
+      tulisPesan(pesanEditEl, "Memeriksa rencana edit AI...");
+      const hasil = await panggil(`/api/edit/${nama}/rencana`, { method: "PUT", body: isiRencana });
+      inputRencana.value = "";
+      tersimpan.push(`rencana (${hasil.jumlahGrafis} grafis)`);
+    }
+    if (kodeBaru.length) {
+      const urut = [...kodeBaru].sort((a, b) => (b.name === "EditSaya.tsx") - (a.name === "EditSaya.tsx"));
+      for (const f of urut) {
+        tulisPesan(pesanEditEl, `Menyimpan kode ${f.name}...`);
+        await panggil(`/api/edit/${nama}/kode?nama=${encodeURIComponent(f.name)}`, { method: "PUT", body: await f.text() });
+      }
+      inputKode.value = "";
+      tersimpan.push(`kode (${urut.map((f) => f.name).join(", ")})`);
+    }
+    const langkah = kodeBaru.length || rencana
+      ? "Pilih proyek di menu Render untuk preview."
+      : "Minta rencana JSON atau kode EditSaya.tsx kepada AI, lalu simpan sebelum preview.";
+    tulisPesan(pesanEditEl, `Tersimpan: ${tersimpan.join(" + ")}. ${langkah}`, true);
+    if (kodeBaru.length) pilihEl.dataset.pilih = `kode:${nama}`;
+    else if (rencana) pilihEl.dataset.pilih = `edit:${nama}`;
+    await ambil();
+    const jenisAktif = previewData.jenis;
+    if (previewData.status !== "mati" && (jenisAktif === "edit" || jenisAktif === "kode") && previewData.episode === nama) {
+      if (await mulaiPreview(`${jenisAktif}:${nama}`)) pesanEditEl.textContent += " Refresh halaman preview jika hasil belum berubah.";
+    }
+  } catch (e) {
+    const awal = tersimpan.length ? `${tersimpan.join(" + ")} sudah tersimpan. ` : "";
+    tulisPesan(pesanEditEl, awal + e.message, false);
+    await ambil();
+  } finally {
+    tombol.disabled = false;
+  }
+});
+
+tombolSalinInfoEl.addEventListener("click", async () => {
+  try {
+    if (!navigator.clipboard) throw new Error("clipboard tidak tersedia");
+    await navigator.clipboard.writeText(infoEditEl.textContent);
+    tulisPesan(pesanEditEl, "Info video disalin. Tempel bersama prompt edit di AI.", true);
+  } catch (e) {
+    tulisPesan(pesanEditEl, `Tidak bisa menyalin otomatis (${e.message}). Salin teks info video di bawah secara manual.`, false);
   }
 });
 
@@ -388,19 +536,43 @@ document.getElementById("tombolPeriksa").addEventListener("click", async () => {
   }
 });
 
-function isiPilihan(daftar) {
-  const siap = daftar.filter((e) => e.adaNaskah);
+function isiPilihan(daftar, daftarEdit) {
+  const siap = [
+    ...daftar.filter((e) => e.adaNaskah).map((e) => ({
+      nilai: e.episode,
+      label: `${e.episode}${e.adaVoice ? "" : " (tanpa voice)"}`,
+    })),
+    ...daftarEdit.filter((e) => e.siap).map((e) => ({
+      nilai: `edit:${e.nama}`,
+      label: `${e.nama} (edit MP4 JSON)`,
+    })),
+    ...daftarEdit.filter((e) => e.siapKode).map((e) => ({
+      nilai: `kode:${e.nama}`,
+      label: `${e.nama} (edit MP4 kode)`,
+    })),
+  ];
   const html = siap.length
-    ? siap.map((e) => `<option value="${escapeHtml(e.episode)}">${escapeHtml(e.episode)}${e.adaVoice ? "" : " (tanpa voice)"}</option>`).join("")
+    ? siap.map((e) => `<option value="${escapeHtml(e.nilai)}">${escapeHtml(e.label)}</option>`).join("")
     : '<option value="">belum ada episode</option>';
   if (html !== pilihEl.dataset.html) {
     const lama = pilihEl.dataset.pilih || pilihEl.value;
     pilihEl.innerHTML = html;
     pilihEl.dataset.html = html;
-    if (siap.some((e) => e.episode === lama)) pilihEl.value = lama;
+    if (siap.some((e) => e.nilai === lama)) pilihEl.value = lama;
+  } else if (pilihEl.dataset.pilih && siap.some((e) => e.nilai === pilihEl.dataset.pilih)) {
+    pilihEl.value = pilihEl.dataset.pilih;
   }
   delete pilihEl.dataset.pilih;
   aturTombol();
+}
+
+function pilihanTerpilih(nilai) {
+  const m = /^(edit|kode):(.+)$/.exec(nilai);
+  return m ? { nama: m[2], jenis: m[1] } : { nama: nilai, jenis: "episode" };
+}
+
+function endpointEdit(nama, jenis, aksi) {
+  return `/api/edit/${nama}/${aksi}${jenis === "kode" ? "?mode=kode" : ""}`;
 }
 
 function aturTombol() {
@@ -410,16 +582,20 @@ function aturTombol() {
   tombolBatalEl.hidden = !jobJalan;
 }
 
-async function mulaiPreview(nama) {
+async function mulaiPreview(nilai) {
+  const { nama, jenis } = pilihanTerpilih(nilai);
   previewSibuk = true;
   aturTombol();
   tulisPesan(pesanPreviewEl, `Menyiapkan preview ${nama}... (pertama kali bisa 1 menit)`);
   try {
-    const r = await panggil(`/api/preview/${nama}`, { method: "POST" });
+    const endpoint = jenis === "episode" ? `/api/preview/${nama}` : endpointEdit(nama, jenis, "preview");
+    const r = await panggil(endpoint, { method: "POST" });
     previewData = r.preview;
     tampilkanPreview();
+    return true;
   } catch (e) {
     tulisPesan(pesanPreviewEl, "Preview gagal: " + e.message, false);
+    return false;
   } finally {
     previewSibuk = false;
     aturTombol();
@@ -449,7 +625,7 @@ function tampilkanPreview() {
     tulisPesan(pesanPreviewEl, "Menutup preview...");
   } else if (!previewSibuk) {
     if (p.pesan) tulisPesan(pesanPreviewEl, "Preview: " + p.pesan, false);
-    else tulisPesan(pesanPreviewEl, "Preview: cek hasil di Remotion Studio sebelum render. Kirim ulang kode, preview ikut diperbarui.");
+    else tulisPesan(pesanPreviewEl, "Preview: pilih episode atau proyek edit MP4 untuk memeriksa hasil sebelum render.");
   }
 }
 
@@ -459,7 +635,8 @@ async function cekPreview() {
     const r = await fetch("/api/preview", { cache: "no-store" });
     if (!r.ok) return;
     const p = await r.json();
-    const berubah = p.status !== previewData.status || p.url !== previewData.url || p.episode !== previewData.episode || p.pesan !== previewData.pesan;
+    const berubah = p.status !== previewData.status || p.url !== previewData.url || p.episode !== previewData.episode ||
+      p.jenis !== previewData.jenis || p.pesan !== previewData.pesan;
     previewData = p;
     if (berubah) tampilkanPreview();
   } catch {}
@@ -484,13 +661,14 @@ tombolBatalEl.addEventListener("click", async () => {
 });
 
 tombolRenderEl.addEventListener("click", async () => {
-  const nama = pilihEl.value;
-  if (!nama) return;
+  if (!pilihEl.value) return;
+  const { nama, jenis } = pilihanTerpilih(pilihEl.value);
   const adaVoice = pilihEl.selectedOptions[0] && !/tanpa voice/.test(pilihEl.selectedOptions[0].textContent);
-  if (!adaVoice && !confirm("Episode ini belum punya voice. Tetap render?")) return;
+  if (jenis === "episode" && !adaVoice && !confirm("Episode ini belum punya voice. Tetap render?")) return;
   tombolRenderEl.disabled = true;
   try {
-    await panggil(`/api/render/${nama}`, { method: "POST" });
+    const endpoint = jenis === "episode" ? `/api/render/${nama}` : endpointEdit(nama, jenis, "render");
+    await panggil(endpoint, { method: "POST" });
     tulisPesan(pesanRenderEl, `Render ${nama} dimulai...`);
     cekJob();
   } catch (e) {

@@ -1,14 +1,17 @@
 # ykantor
 
-Dashboard "kantor" bergaya 3D untuk membuat video vertikal (1080x1920, 60 fps) dengan
-[Remotion](https://www.remotion.dev). Kirim naskah, voice-over, dan (opsional) kode video
-lewat dashboard, lalu klik **Render**. Semua berjalan di laptop kamu sendiri, tanpa server dan
+Dashboard "kantor" bergaya 3D untuk membuat video vertikal (1080x1920, 60 fps) atau mengedit
+MP4 yang sudah ada dengan [Remotion](https://www.remotion.dev). Kirim bahan lewat dashboard,
+preview, lalu klik **Render**. Semua berjalan di laptop kamu sendiri, tanpa server cloud dan
 tanpa AI saat render.
 
 Bisa dipakai di **Windows**, **macOS**, dan **Linux**.
 
-Versi terbaru: **v1.2.1**. Lihat [Releases](https://github.com/YusAidil/ykantor/releases) dan
+Rilis terbaru: **v1.2.1**. Lihat [Releases](https://github.com/YusAidil/ykantor/releases) dan
 [`CHANGELOG.md`](CHANGELOG.md).
+
+> Fitur edit MP4 dan panduan progres terbaru tersedia di kode GitHub melalui
+> **Code → Download ZIP**, tetapi belum ada di rilis v1.2.1.
 
 > **Baru pertama kali?** Ikuti panduan ringkas **[MULAI-DI-SINI.md](MULAI-DI-SINI.md)** untuk
 > memasang ykantor, membuat video, memakai AI, atau melanjutkan pekerjaan setelah limit.
@@ -25,7 +28,7 @@ Versi terbaru: **v1.2.1**. Lihat [Releases](https://github.com/YusAidil/ykantor/
 
 Pilih salah satu:
 
-- Klik tombol hijau **Code → Download ZIP** di halaman GitHub, lalu ekstrak.
+- Klik tombol hijau **Code → Download ZIP** di halaman GitHub untuk kode terbaru, lalu ekstrak.
 - Atau unduh ZIP versi tertentu di halaman
   [Releases](https://github.com/YusAidil/ykantor/releases) (bagian **Assets → Source code**).
 - Atau dengan Git:
@@ -81,6 +84,55 @@ bergantung pada laptop dan panjang video.
 > **Keamanan:** kode `.tsx` dijalankan saat render. Hanya pakai kode yang kamu buat sendiri
 > atau yang kamu percaya.
 
+### Edit video MP4 yang sudah ada
+
+Ada dua mode edit:
+
+| Mode | Hasil dari AI | Bisa apa |
+|---|---|---|
+| **JSON** | `rencana-edit-video.json` | judul/kartu/angka animasi, zoom ke tengah, musik/SFX, volume suara asli |
+| **Kode** | `EditSaya.tsx` | semua di atas + zoom ke titik, pan, getar, flash/transisi, highlight, caption mengikuti naskah, color grade, blur, potong, freeze, ubah ukuran |
+
+1. Di menu **Edit video MP4**, beri nama proyek dengan huruf kecil, angka, dan tanda minus;
+   pilih MP4 hingga 2 GiB. Opsional: tambahkan **audio tambahan** (`.mp3`, `.wav`, `.m4a`;
+   nama diubah otomatis menjadi huruf kecil, mis. `Musik Latar.MP3` → `musik-latar.mp3`) dan
+   tempel **naskah/transkrip** (sebaiknya dengan waktu). Tekan **Simpan bahan edit**.
+2. Tekan **Salin info untuk AI**. Info berisi data video, daftar audio, kode yang ada, dan
+   naskah. Berikan ke AI pilihanmu bersama skill
+   [ykantor-video-studio](skills/ykantor-video-studio/SKILL.md) dan prompt bagian **E** (JSON)
+   atau **F** (kode) di [PROMPT-AI.md](PROMPT-AI.md). Untuk melihat info lagi setelah membuka
+   ulang dashboard, ketik nama proyek yang sama.
+3. Simpan hasil AI sebagai file, pilih di proyek yang sama (kolom **Rencana JSON** atau
+   **Kode edit bebas**), lalu tekan **Simpan bahan edit** lagi. Contoh:
+   [rencana-edit-video.json](contoh/rencana-edit-video.json) (video minimal 4,8 detik) dan
+   [EditSaya.tsx](contoh/edit-kode/EditSaya.tsx) (video minimal 6 detik; memakai `musik.mp3` dan
+   `whoosh.mp3` bila diunggah).
+4. Di menu **Render**, pilih `<proyek> (edit MP4 JSON)` atau `<proyek> (edit MP4 kode)` dan
+   tekan **Preview**. Jika mengubah rencana/kode, simpan ulang lalu muat ulang halaman preview.
+   Tekan **Render** setelah hasilnya sesuai; render bisa dihentikan dengan **Batal**.
+
+> **Coba cepat mode kode:** buat proyek dengan MP4 apa saja (mis. 6 detik atau lebih), unggah
+> [contoh/edit-kode/EditSaya.tsx](contoh/edit-kode/EditSaya.tsx), lalu Preview `(edit MP4 kode)`.
+> Tambahkan `musik.mp3` dan/atau `whoosh.mp3` untuk mendengar musik dan SFX.
+
+> **Penting:** `EditSaya.tsx` dijalankan di laptopmu saat preview/render (bukan sandbox). Pakai
+> hanya kode dari AI atau orang yang kamu percaya, dan gunakan musik/SFX yang boleh kamu pakai.
+
+MP4 asli tidak diubah. Salinan video dan rencananya disimpan di
+`render-video/public/video-edit/<nama>/` pada komputer pengguna dan diabaikan Git; hasilnya
+adalah MP4 baru di `render-video/hasil/`. Gunakan nama proyek baru untuk video sumber lain dan
+siapkan ruang disk untuk salinan, file sementara, dan hasil render.
+
+Mode JSON mempertahankan ukuran dan durasi sumber; mode kode juga mengikuti sumber secara bawaan,
+termasuk ukuran di atas 3840 piksel, tetapi kode AI bisa mengubahnya. Video beresolusi tinggi
+dapat membutuhkan lebih banyak waktu dan memori saat render. Satu proyek
+memakai satu video sumber, dan transkrip tidak dibuat otomatis: ketik atau tempel sendiri. Naskah
+hanya disalin ke info AI, tidak dikirim ke mana pun. ykantor tidak menganalisis video dengan AI dan tidak otomatis
+mengirim video ke layanan AI: bagikan video secara terpisah hanya jika kamu menginginkannya dan
+memahami kebijakan privasi layanan tersebut.
+
+Fitur edit MP4 telah diuji di Windows; macOS dan Linux belum diuji secara langsung.
+
 ## 5. Membuat naskah & kode video sendiri (pakai AI)
 
 Kamu bisa meminta AI (Claude, ChatGPT, Gemini, Copilot, dll.) membuatkan naskah dan kode video
@@ -90,11 +142,13 @@ dengan format ykantor. AI hanya dipakai untuk menulis; render tetap di laptop ka
 
 | Berkas | Isi |
 |---|---|
-| [`skills/ykantor-video-studio/SKILL.md`](skills/ykantor-video-studio/SKILL.md) | Skill/aturan lengkap untuk AI: format naskah, kontrak kode, aturan 3D, gaya visual |
+| [`skills/ykantor-video-studio/SKILL.md`](skills/ykantor-video-studio/SKILL.md) | Skill/aturan lengkap untuk AI: naskah, kode video baru, dan edit MP4 (JSON atau kode) |
 | [`PROMPT-AI.md`](PROMPT-AI.md) | Prompt siap salin untuk AI yang tidak mendukung skill, termasuk prompt melanjutkan pekerjaan |
 | [`contoh/PROGRES.md`](contoh/PROGRES.md) | Template catatan progres untuk pindah chat, AI, atau akun saat terkena limit |
 | [`MULAI-DI-SINI.md`](MULAI-DI-SINI.md) | Panduan ringkas langkah demi langkah untuk pengguna baru |
 | [`contoh/naskah-contoh.json`](contoh/naskah-contoh.json) | Contoh naskah |
+| [`contoh/rencana-edit-video.json`](contoh/rencana-edit-video.json) | Contoh rencana motion graphic untuk video MP4 minimal 4,8 detik |
+| [`contoh/edit-kode/EditSaya.tsx`](contoh/edit-kode/EditSaya.tsx) | Contoh edit bebas: zoom ke titik, getar, flash, highlight, caption naskah, color grade, musik/SFX |
 | [`contoh/kode-dasar/`](contoh/kode-dasar/) | Contoh `Root.tsx` dan `VideoSaya.tsx` yang lolos pemeriksaan dashboard |
 
 ### Cara memakai skill
@@ -112,14 +166,14 @@ dengan format ykantor. AI hanya dipakai untuk menulis; render tetap di laptop ka
 
 Supaya pekerjaan bisa dilanjutkan tanpa mengulang dari awal:
 
-1. Salin [`contoh/PROGRES.md`](contoh/PROGRES.md) ke folder episode dan isi selama bekerja.
-   Minta AI memperbaruinya setiap selesai tahap penting dan sebelum berhenti.
-2. Simpan hasil kerja sebenarnya sebagai berkas (`naskah.json`, `Root.tsx`, `VideoSaya.tsx`,
-   dll.). Catatan progres membantu AI memahami status, tetapi **tidak menggantikan berkas kode**.
-3. Saat pindah ke AI/chat/akun baru, lampirkan `SKILL.md`, `PROGRES.md`, dan semua berkas terbaru.
-   Di [`PROMPT-AI.md`](PROMPT-AI.md), gunakan bagian **D. Lanjutkan pekerjaan yang terputus**.
-4. Simpan kembali `PROGRES.md` dan semua berkas yang diperbarui. `PROGRES.md` hanya catatan
-   lokal, tidak perlu diunggah ke dashboard atau GitHub.
+1. Salin [`contoh/PROGRES.md`](contoh/PROGRES.md) ke folder kerja. Di chat AI lama, lampirkan
+   salinan itu dan kirim **prompt D1** dari [`PROMPT-AI.md`](PROMPT-AI.md) agar AI mengisinya.
+2. Simpan `PROGRES.md` yang sudah diisi dan berkas hasil terbaru, seperti `EditSaya.tsx`
+   beserta file pendukung. Catatan progres **tidak menggantikan berkas hasil**.
+3. Di chat atau AI baru, lampirkan skill terbaru, progres, dan berkas hasil, lalu kirim
+   **prompt D2**. Jika sudah terlanjur kena limit, gunakan **prompt D3** lebih dulu.
+4. Simpan kembali progres dan berkas yang diperbarui. `PROGRES.md` hanya catatan lokal, tidak
+   perlu diunggah ke dashboard atau GitHub.
 
 Jangan masukkan password, token, kunci API, atau data pribadi ke `PROGRES.md`.
 

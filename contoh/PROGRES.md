@@ -1,7 +1,10 @@
 # Progres proyek video
 
-> Salin file ini ke folder kerja episode dan ubah nilainya setiap kali pekerjaan berubah.
+> Salin file ini ke folder kerja episode atau proyek edit dan ubah nilainya setiap kali pekerjaan berubah.
 > File ini adalah ringkasan portabel untuk melanjutkan pekerjaan di chat, AI, atau akun lain.
+> Tidak harus diisi sendiri: lampirkan salinannya di chat AI lama, lalu salin prompt **D1** dari
+> [PROMPT-AI.md](../PROMPT-AI.md). Jika AI sudah terkena limit, gunakan prompt **D3**.
+> Simpan jawaban AI sebagai `PROGRES.md`; template ini tidak terisi otomatis.
 
 ## Identitas
 
@@ -9,6 +12,7 @@
 - **Judul sementara:** [judul]
 - **Terakhir diperbarui:** [YYYY-MM-DD]
 - **AI/chat terakhir (opsional):** [nama AI atau akun, jangan tulis email/token]
+- **Jenis pekerjaan:** video baru | edit MP4 JSON | edit MP4 kode
 - **Status:** belum dimulai | sedang dikerjakan | menunggu pengguna | terhambat | selesai
 
 ## Tujuan dan brief
@@ -36,6 +40,11 @@
 | `VideoSaya.tsx` | belum ada / draf / selesai | [catatan] |
 | Berkas pendukung | [nama dan status] | [catatan] |
 | Voice-over | belum ada / ada | [nama berkas; jangan masukkan file audio ke dokumen ini] |
+| MP4 sumber | belum ada / ada | [nama proyek edit dan nama berkas video] |
+| `rencana-edit-video.json` | belum ada / draf / selesai | [lokasi rencana edit MP4 mode JSON] |
+| `EditSaya.tsx` (+ pendukung) | belum ada / draf / selesai | [edit MP4 mode kode; revisi ke berapa] |
+| Audio tambahan | belum ada / ada | [nama berkas, mis. musik.mp3; jangan masukkan file audio ke dokumen ini] |
+| Naskah/transkrip edit | belum ada / ada | [lampirkan terpisah beserta waktunya] |
 
 Simpan dan lampirkan berkas yang disebutkan di tabel secara terpisah. Jangan menyalin seluruh
 kode ke dokumen ini; biarkan dokumen ini tetap pendek dan mudah dipindahkan.
@@ -43,7 +52,7 @@ kode ke dokumen ini; biarkan dokumen ini tetap pendek dan mudah dipindahkan.
 ## Pekerjaan terakhir
 
 - **Yang baru selesai:** [perubahan konkret]
-- **Pemeriksaan yang benar-benar dijalankan:** [mis. TypeScript, Periksa kode saja, Preview]
+- **Pemeriksaan yang benar-benar dijalankan:** [mis. TypeScript, Preview; Periksa kode saja untuk video baru]
 - **Hasil pemeriksaan:** [lolos/gagal/belum dijalankan + pesan penting]
 - **Yang belum selesai atau diketahui bermasalah:** [isi]
 
@@ -60,4 +69,6 @@ Periksa berkas yang ada sebelum mengedit. Jika ada informasi yang bertentangan a
 penting tidak dilampirkan, jelaskan dulu; jangan menebak atau mengklaim sudah menguji sesuatu
 yang belum dijalankan. Setelah membuat perubahan, perbarui dokumen progres ini.
 
-Jangan masukkan kata sandi, token, kunci API, data pribadi, atau rahasia lain ke file progres.
+Untuk edit MP4, catat mode (JSON/kode), bagian video, waktu efek, audio yang dipakai, dan revisi
+rencana atau kode. Jangan masukkan kata sandi,
+token, kunci API, data pribadi, atau rahasia lain ke file progres.

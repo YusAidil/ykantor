@@ -92,7 +92,7 @@ main { max-width: 1180px; margin: 0 auto; padding: 26px 20px 50px; }
 
 .kerja { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; margin-top: 28px; }
 @media (max-width: 900px) { .kerja { grid-template-columns: 1fr; } }
-form#formBahan { display: grid; gap: 12px; }
+form#formBahan, form#formEditVideo { display: grid; gap: 12px; }
 label { display: grid; gap: 6px; font-size: 13px; color: var(--redup); }
 input[type="text"], select { font: inherit; color: var(--teks); background: #0b1022; border: 1px solid var(--garis); border-radius: 10px; padding: 8px 12px; }
 textarea { font: inherit; font-size: 13px; color: var(--teks); background: #0b1022; border: 1px solid var(--garis); border-radius: 10px; padding: 8px 12px; resize: vertical; }
@@ -113,6 +113,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .daftar-hasil a:hover { border-color: #a78bfa; }
 .daftar-hasil small { color: var(--redup); white-space: nowrap; }
 #logRender { max-height: 140px; }
+#infoEdit { max-height: 180px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .bawah { display: grid; grid-template-columns: 1.4fr 1fr; gap: 22px; margin-top: 28px; }
 @media (max-width: 900px) { .bawah { grid-template-columns: 1fr; } }
 .panel { background: var(--panel); border: 1px solid var(--garis); border-radius: 18px; padding: 18px 20px; }
