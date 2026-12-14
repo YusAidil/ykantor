@@ -1,12 +1,19 @@
 <!doctype html>
-<html lang="id">
+<html lang="id" class="moka-boot">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>ykantor</title>
+    <title>YKANTOR V2.8 · Animation Studio</title>
     <link rel="stylesheet" href="kantor.css" />
-    <link rel="stylesheet" href="studio3d.css" />
-  <link rel="stylesheet" href="moka-studio.css"></head>
+<link rel="stylesheet" href="studio3d.css" />
+<link rel="stylesheet" href="moka-studio.css" />
+<link rel="stylesheet" href="studio-v2.css" />
+<link rel="stylesheet" href="moka-studio-v26.css" />
+<link rel="stylesheet" href="animation-studio.css" />
+<link rel="stylesheet" href="moka-studio-v27.css" />
+<link rel="stylesheet" href="moka-studio-v28.css" />
+    <script>setTimeout(() => { if (!document.body?.classList.contains("moka-live")) document.documentElement.classList.remove("moka-boot"); }, 15000);</script>
+  </head>
   <body>
     <header class="atas">
       <div class="merek">
@@ -35,6 +42,23 @@
             <label>Judul video (opsional)
               <input id="inJudul" type="text" placeholder="mis. Cerita Bulan Purnama" />
             </label>
+            <fieldset class="motion-creative-fields">
+              <legend>Arah visual Motion Graphics</legend>
+              <label>Arah visual
+                <select id="inMotionMode"><option value="auto">Otomatis (AI)</option><option value="theme">Pilih Tema</option><option value="custom">Custom</option></select>
+              </label>
+              <label id="inMotionThemeField" hidden>Tema Motion Graphics
+                <select id="inMotionTheme"><option value="">Pilih tema kompatibel</option></select>
+              </label>
+              <label id="inMotionBriefField" hidden>Arahan visual Custom (wajib)
+                <textarea id="inMotionBrief" rows="3" maxlength="2000" placeholder="Contoh: bentuk diagram sederhana, palet kontras lembut, animasi bertahap..."></textarea>
+              </label>
+              <label>Aset pustaka yang dipakai (opsional)
+                <select id="inMotionAssets" multiple size="5" aria-label="Aset Motion Graphics terpilih"></select>
+              </label>
+              <p class="kecil">Tema dan aset hanya menjadi referensi proyek yang dipilih; aset tidak otomatis disalin dari seluruh katalog.</p>
+              <button id="tombolSimpanArahMotion" type="button">Simpan arah visual</button>
+            </fieldset>
             <label>Naskah: tempel teks narasi
               <textarea id="inTeks" rows="7" placeholder="Satu paragraf = satu scene. Pisahkan paragraf dengan baris kosong.&#10;Awali dengan [desa] untuk memilih adegan.&#10;&#10;Malam ini, langit sedang tidak biasa.&#10;&#10;[desa] Bulan purnama bersinar penuh."></textarea>
             </label>
@@ -58,7 +82,7 @@
             <p class="kecil">Dipasang ke <code>render-video/src</code> dan boleh dikirim sendiri. Nama harus huruf/angka, dan VideoSaya harus mengimpornya dengan <code>./NamaFile</code>.</p>
             <p class="kecil">Kalau dikirim, keduanya dipasang ke <code>render-video/src</code> saat Render (file lama dicadangkan ke <code>render-video/cadangan</code>). Root harus mengekspor <code>RemotionRoot</code> dengan <code>id="SkillRemotion"</code> dan mengimpor <code>VideoSaya</code>. Tanpa keduanya, kode yang sekarang dipakai.</p>
             <button id="tombolPeriksa" type="button">Periksa kode saja</button>
-            <button id="tombolKirim" type="submit">Kirim ke inbox</button>
+            <button id="tombolKirim" type="submit" data-yk-primary>Kirim ke inbox</button>
             <p id="pesanForm" class="kecil" role="status"></p>
           </form>
         </div>
@@ -71,7 +95,7 @@
             <label>Video sumber MP4 (maksimal 2 GB)
               <input id="inVideoSumber" type="file" accept=".mp4,video/mp4" />
             </label>
-            <p class="kecil">Simpan video dahulu. File asli tidak diubah. Untuk mengganti video sumber, gunakan nama proyek baru. Ketik nama proyek yang sudah ada untuk melihat info videonya lagi.</p>
+            <p class="kecil">Untuk menyalin info sebelum menyimpan, pilih MP4 lalu klik “Salin info untuk AI”. Video diperiksa sementara di server lokal dan file sementara langsung dihapus; proyek dan bahan edit tidak dibuat. Jika ingin lanjut mengedit, simpan video dengan nama proyek. Untuk mengganti video sumber proyek yang sudah ada, gunakan nama proyek baru.</p>
             <label>Rencana motion graphic dari AI (.json)
               <input id="inRencanaEdit" type="file" accept=".json,application/json" />
             </label>
@@ -89,7 +113,7 @@
             </label>
             <p class="kecil">Tidak dikirim ke mana pun; ikut tersalin lewat tombol "Salin info untuk AI" agar caption dan efek sesuai isi video.</p>
             <div class="baris">
-              <button id="tombolSimpanEdit" type="submit">Simpan bahan edit</button>
+              <button id="tombolSimpanEdit" type="submit" data-yk-primary>Simpan bahan edit</button>
               <button id="tombolSalinInfo" type="button" disabled>Salin info untuk AI</button>
             </div>
             <p id="pesanEdit" class="kecil" role="status"></p>
@@ -99,9 +123,10 @@
         <div class="panel">
           <h2>Render video</h2>
           <div class="baris">
-            <select id="pilihEpisode" aria-label="Episode yang dirender"></select>
+            <select id="pilihEpisode" aria-label="Jenis proyek dan proyek yang dirender"><option value="">Pilih jenis dan proyek…</option></select>
             <button id="tombolPreview" type="button">Preview</button>
-            <button id="tombolRender" type="button" class="utama">Render</button>
+            <button id="tombolRender" type="button" class="utama" data-yk-primary>Render</button>
+            <button id="tombolHapusEdit" type="button" class="bahaya" disabled>Hapus proyek</button>
             <button id="tombolBatal" type="button" class="bahaya" hidden>Batal</button>
           </div>
           <p id="pesanPreview" class="kecil" role="status">Preview: pilih episode atau proyek edit MP4 untuk memeriksa hasil sebelum render.</p>

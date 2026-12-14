@@ -1,66 +1,54 @@
 import React from "react";
-import { CalculateMetadataFunction, Composition, staticFile } from "remotion";
-import { VideoSaya, VideoSayaProps } from "./VideoSaya";
-import { Durasi, EKOR_DTK, Naskah, buatTimeline } from "./waktu";
+import { Composition, staticFile } from "remotion";
+import { VideoSaya } from "./VideoSaya";
+import type { VideoSayaProps } from "./VideoSaya";
+import type { Durasi, Naskah } from "./waktu";
+import { EKOR_DTK, buatTimeline } from "./waktu";
 
 const FPS = 60;
+const WIDTH = 1080;
+const HEIGHT = 1920;
 
-const bacaJson = async <T,>(path: string, signal: AbortSignal): Promise<T> => {
-  const res = await fetch(staticFile(path), { signal });
-  if (!res.ok) {
-    throw new Error(`Gagal membaca ${path} (HTTP ${res.status}).`);
-  }
-  return (await res.json()) as T;
+const KOSONG: VideoSayaProps = {
+  naskah: { judul: "", scenes: [] },
+  audioDtk: null,
+  suara: null,
 };
 
-const hitungMetadata: CalculateMetadataFunction<VideoSayaProps> = async ({ abortSignal }) => {
-  const naskah = await bacaJson<Naskah>("episode/naskah.json", abortSignal).catch(() => {
-    throw new Error(
-      "episode/naskah.json tidak ditemukan di public/. Kirim episode lewat dashboard ykantor lalu klik Render."
-    );
-  });
-
-  // durasi.json dibuat cek-inbox.js dari audio asli. Bila belum ada, video memakai timing naskah dan tanpa suara.
-  let durasi: Durasi | null = null;
+async function muatJson<T>(nama: string): Promise<T | null> {
   try {
-    durasi = await bacaJson<Durasi>("episode/durasi.json", abortSignal);
+    const res = await fetch(staticFile(`episode/${nama}`));
+    if (!res.ok) return null;
+    return (await res.json()) as T;
   } catch {
-    durasi = null;
+    return null;
   }
+}
 
-  const audioDtk = durasi ? durasi.durasi_dtk : null;
-  const suara = durasi ? durasi.voice || naskah.voice || null : null;
-
-  const { narasiDtk } = buatTimeline(naskah, audioDtk);
-
-  return {
-    durationInFrames: Math.ceil((narasiDtk + EKOR_DTK) * FPS),
-    props: { naskah, audioDtk, suara },
-  };
-};
-
-export const RemotionRoot: React.FC = () => {
-  return (
-    <>
-      <Composition
-        id="SkillRemotion"
-        component={VideoSaya}
-        // Nilai awal saja; durasi sebenarnya dihitung dari audio oleh calculateMetadata.
-        durationInFrames={FPS}
-        fps={FPS}
-        width={1080}
-        height={1920}
-        defaultProps={
-          {
-            naskah: { judul: "", scenes: [] },
-            audioDtk: null,
-            suara: null,
-          } as VideoSayaProps
-        }
-        calculateMetadata={hitungMetadata}
-      />
-    </>
-  );
-};
+// Durasi video mengikuti durasi asli voice-over; tanpa voice-over memakai perkiraan dari naskah.
+export const RemotionRoot: React.FC = () => (
+  <Composition
+    id="SkillRemotion"
+    component={VideoSaya}
+    durationInFrames={FPS * 30}
+    fps={FPS}
+    width={WIDTH}
+    height={HEIGHT}
+    defaultProps={KOSONG}
+    calculateMetadata={async () => {
+      const naskah = await muatJson<Naskah>("naskah.json");
+      if (!naskah || !naskah.scenes?.length) {
+        throw new Error("public/episode/naskah.json belum ada. Kirim episode lewat dashboard ykantor.");
+      }
+      const durasi = await muatJson<Durasi>("durasi.json");
+      const audioDtk = durasi ? durasi.durasi_dtk : null;
+      const { narasiDtk } = buatTimeline(naskah, audioDtk);
+      return {
+        durationInFrames: Math.ceil((narasiDtk + EKOR_DTK) * FPS),
+        props: { naskah, audioDtk, suara: durasi ? durasi.voice : null },
+      };
+    }}
+  />
+);
 
 export const Root = RemotionRoot;

@@ -8,5 +8,7 @@
     "lib": ["dom", "es2020"],
     "esModuleInterop": true,
     "skipLibCheck": true
-  }
+  },
+  "include": ["src/**/*.ts", "src/**/*.tsx"],
+  "exclude": ["node_modules", "src/Root.preview-v2.tsx", "src/index.preview-v2.ts"]
 }

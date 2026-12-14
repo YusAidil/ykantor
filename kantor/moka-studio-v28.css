@@ -1,0 +1,89 @@
+/* YKANTOR • lapisan akhir, setelah moka-studio-v27.css */
+body.moka-live{--yk-bg:#171820;--yk-pane:#21222e;--yk-line:#424453;--yk-label:#c9cad9;--yk-fg:#f5f5f7;--yk-gold:#ffb45c;--yk-purple:#a78bfa}
+body.moka-live :is(.moka-menu,.moka-status,dialog,.studio3d-head){font-family:"Segoe UI",system-ui,sans-serif;color:var(--yk-fg)}
+body.moka-live .studio3d-head h2{font-size:clamp(21px,2vw,30px);line-height:1.15}
+body.moka-live .studio3d-head nav button{border-radius:13px;background:var(--yk-bg);border:1px solid var(--yk-line)}
+body.moka-live .studio3d .moka-menu{
+ box-sizing:border-box;top:clamp(92px,14dvh,166px);right:clamp(16px,3vw,54px);
+ width:min(382px,calc(100vw - 32px));max-height:calc(100dvh - clamp(92px,14dvh,166px) - 18px);
+ display:flex;flex-direction:column;gap:0;background:#171820fa;backdrop-filter:none;
+ border:1px solid #595866;box-shadow:0 12px 34px #15132352;overflow:visible;padding:10px;border-radius:20px}
+body.moka-live .studio3d .moka-menu:has([data-menu][aria-expanded=false]){width:fit-content;min-width:184px;padding:3px;border-radius:15px}
+body.moka-live .studio3d .moka-menu [data-menu]{
+ display:flex;align-items:center;justify-content:space-between;gap:24px;min-height:44px;flex-shrink:0;
+ background:transparent;color:var(--yk-fg);font-size:17px;line-height:1.25;padding:8px 12px!important;border:0;box-shadow:none}
+body.moka-live .studio3d .moka-menu [data-menu] span{font-size:0}
+body.moka-live .studio3d .moka-menu [data-menu] span:after{content:"";display:block;width:8px;height:8px;border:solid var(--yk-gold);border-width:0 2px 2px 0;transform:rotate(45deg)}
+body.moka-live .studio3d .moka-menu [data-menu][aria-expanded=true] span:after{transform:rotate(225deg)}
+body.moka-live .studio3d .moka-menu [data-options][hidden]{display:none!important}
+body.moka-live .studio3d .moka-menu #studio-options:not([hidden]){
+ display:flex;flex-direction:column;gap:10px;min-height:0;max-height:none;width:100%;box-sizing:border-box;
+ padding:0 5px 5px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#676775 transparent;
+ background:none;border:0;box-shadow:none}
+body.moka-live #studio-options .menu-group{display:block;min-width:0}
+body.moka-live #studio-options h3{font-size:11px;letter-spacing:.13em;line-height:16px;margin:6px 8px 7px;color:var(--yk-label)}
+body.moka-live #studio-options .main-choices{display:grid;gap:5px;grid-template-columns:minmax(0,1fr);padding:0;margin:0}
+body.moka-live #studio-options .main-choices button[data-panel]{
+ display:grid!important;grid-template-columns:34px minmax(0,1fr);grid-template-rows:auto auto;
+ align-content:center;align-items:center;gap:1px 10px;text-align:left;box-sizing:border-box;
+ width:100%;min-height:56px;height:auto;padding:7px 10px!important;border-radius:12px;
+ color:var(--yk-fg)!important;background:var(--yk-pane)!important;border:1px solid #373845!important;
+ box-shadow:none;transition:background-color .14s ease,border-color .14s ease}
+body.moka-live #studio-options button[data-panel] svg{grid-area:1/1/3/2;box-sizing:border-box;background:#3b324d;border-radius:10px;color:#cebaff;width:34px;height:34px;padding:7px;fill:none;stroke:currentColor;stroke-width:1.75}
+body.moka-live #studio-options button[data-panel=buat] svg{color:var(--yk-gold);background:#473528}
+body.moka-live #studio-options button[data-panel=animation-studio] svg{color:#88e8ce;background:#1a433e}
+body.moka-live #studio-options button[data-panel] span{grid-area:1/2;line-height:19px;font-size:15px;font-weight:650;color:inherit;white-space:normal;overflow-wrap:anywhere}
+body.moka-live #studio-options button[data-panel] small{grid-area:2/2;font-size:13px;line-height:17px;font-weight:400;color:var(--yk-label);white-space:normal}
+body.moka-live #studio-options .management-choices button[data-panel]{background:transparent!important;border-color:transparent!important;min-height:48px;padding-block:4px!important}
+body.moka-live #studio-options .management-choices svg{background:transparent;color:#d6d5e6}
+body.moka-live #studio-options .main-choices button[data-panel]:is(:hover,:focus-visible){background:#333345!important;border-color:var(--yk-purple)!important}
+body.moka-live .studio3d .moka-status{background:#171820f7!important;backdrop-filter:none;max-width:min(420px,45vw);box-sizing:border-box}
+body.moka-live .studio3d .moka-status small{display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
+body.moka-live dialog[open]{background:var(--yk-bg);color:var(--yk-fg);border-color:var(--yk-line)}
+body.moka-live dialog header{background:var(--yk-pane)}
+body.moka-live dialog [data-content]{font-size:16px;line-height:1.48}
+body.moka-live dialog [data-content] label{font-size:14px;color:var(--yk-label)}
+body.moka-live dialog :is(button,select,input:not([type=checkbox],[type=range],[type=radio],[type=hidden],[type=color])){min-height:44px}
+body.moka-live dialog :is(.animation-steps,.motion-stepper) button{font-size:14px;white-space:normal;line-height:1.3}
+body.moka-live dialog :is(.animation-steps,.motion-stepper) button:is([aria-current=step],[aria-selected=true]),body.moka-live dialog [data-yk-primary]:not(:disabled){background:var(--yk-gold)!important;color:#241c19!important;border-color:var(--yk-gold)!important}
+body.moka-live dialog [data-yk-primary]:disabled{opacity:.58}
+body.moka-live :is(dialog,.moka-menu) :focus-visible{outline:2px solid #cebaff;outline-offset:2px}
+@media(max-width:900px){
+ body.moka-live .studio3d .moka-menu{top:86px;right:10px;width:min(374px,calc(100vw - 20px));max-height:calc(100dvh - 188px);padding:8px}
+ body.moka-live .studio3d .moka-status{left:10px;bottom:10px;max-width:calc(100vw - 20px)}
+ body.moka-live .studio3d-head nav{gap:4px}
+ body.moka-live .studio3d-head h2{font-size:18px}
+ body.moka-live dialog .animation-steps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+ body.moka-live dialog .animation-steps button{min-width:0}
+ body.moka-live dialog .animation-steps button:last-child:nth-child(odd){grid-column:1/-1}
+}
+@media(max-height:540px){
+ body.moka-live .studio3d .moka-menu{top:76px;max-height:calc(100dvh - 92px)}
+ body.moka-live .studio3d:has([data-menu][aria-expanded=true]) .moka-status{visibility:hidden}
+}
+@media(prefers-reduced-motion:reduce){body.moka-live #studio-options button[data-panel]{transition:none!important}}
+
+body.moka-live .studio3d .moka-menu{max-height:min(76dvh,680px);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain}
+body.moka-live .project-library{display:grid;gap:14px;min-width:0}
+body.moka-live .project-library-toolbar{display:grid;grid-template-columns:minmax(0,1fr) minmax(150px,.55fr) auto;gap:10px;align-items:end}
+body.moka-live .project-library-toolbar label{display:grid;gap:5px;min-width:0}
+body.moka-live .project-library-status{margin:0;min-height:24px;line-height:1.5}
+body.moka-live .project-library-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+body.moka-live .project-library-card{display:grid;gap:8px;min-width:0;padding:14px;border:1px solid var(--yk-line,#424453);border-radius:14px;background:var(--yk-pane,#21222e)}
+body.moka-live .project-library-card h3,body.moka-live .project-library-card p{margin:0;overflow-wrap:anywhere}
+body.moka-live .project-library-card p{color:var(--yk-label);font-size:14px}
+body.moka-live .project-library-card .project-library-actions{display:flex;flex-wrap:wrap;gap:8px}
+body.moka-live .project-library-card [data-resume]{min-height:44px}
+body.moka-live .animation-advanced{display:grid;gap:10px;padding:12px;border:1px solid var(--yk-line,#424453);border-radius:12px;background:#191a24}
+body.moka-live .animation-advanced summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:700;color:var(--yk-fg)}
+body.moka-live dialog :is(button,select,input:not([type=checkbox],[type=radio],[type=color],[type=hidden]),textarea){min-height:44px!important}
+body.moka-live dialog input[type=range]{height:44px;padding:0;touch-action:pan-y}
+body.moka-live dialog input:is([type=checkbox],[type=radio]){width:20px;height:20px;flex:none}
+body.moka-live dialog .v2-check{min-height:44px;padding:6px 4px;cursor:pointer}
+body.moka-live .animation-advanced[open] summary{margin-bottom:4px}
+@media(max-width:760px){
+ body.moka-live .project-library-toolbar{grid-template-columns:minmax(0,1fr)}
+ body.moka-live .project-library-cards{grid-template-columns:minmax(0,1fr)}
+ body.moka-live .studio3d .moka-menu{max-height:calc(100dvh - 190px);overflow-y:auto}
+}
+@media(max-width:420px){body.moka-live .project-library-card{padding:11px}}

@@ -14,3 +14,29 @@ render-video/cadangan/
 render-video/public/episode/
 render-video/public/video-edit/
 render-video/src/editor-kode/aktif/
+
+# YKANTOR V2 local binaries, settings and generated preview
+.ykantor-models/
+.ykantor-v2-test/
+render-video/public/safe-zone-v2.json
+render-video/public/mixer-preview.json
+render-video/src/Root.preview-v2.tsx
+render-video/src/index.preview-v2.ts
+render-video/.safe-zone-*.tmp
+.ykantor-v22/
+render-video/public/aset-v22/
+
+# Local project data, generated work, snapshots and diagnostic reports
+/.ykantor-*/
+/YKANTOR-*-backup*/
+/YKANTOR-*-REFERENCE.zip
+/PROGRESS-V*.md
+/render-video/src/animation-studio/*/
+!/render-video/src/animation-studio/example/
+/render-video/public/animation-studio/
+__pycache__/
+*.log
+.env.*
+!.env.example
+*.pem
+*.key

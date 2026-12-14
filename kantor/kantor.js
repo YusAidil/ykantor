@@ -168,6 +168,7 @@ function terapkanStatus(data) {
   const stempel = data.diperbarui ? new Date(data.diperbarui) : null;
   document.getElementById("diperbarui").textContent =
     stempel && !isNaN(stempel) ? "Status terakhir diperbarui: " + stempel.toLocaleString("id-ID") : "";
+  window.ykantorOfficeSync?.();
 }
 
 function terapkanEpisode(daftar) {
@@ -197,26 +198,66 @@ function setSambungan(ok) {
 }
 
 let demo = false;
-async function ambil() {
-  if (demo) return;
+let nomorAmbil = 0;
+let daftarAnimationTerakhir = [];
+let statusAnimation = "memuat";
+let statusKatalog = "memuat";
+let pilihanManual = false;
+const LAST_PROJECT_KEY = "ykantor.project.v28";
+function bacaProyekTerakhir() {
   try {
-    const [s, e, v] = await Promise.all([
+    const value = JSON.parse(localStorage.getItem(LAST_PROJECT_KEY) || "null");
+    return value && ["video", "motion", "animation"].includes(value.kind) && typeof value.id === "string" ? value : null;
+  } catch { return null; }
+}
+function ingatProyek(kind, id, step = "project", selection = "") {
+  if (!["video", "motion", "animation"].includes(kind) || !id) return;
+  try { localStorage.setItem(LAST_PROJECT_KEY, JSON.stringify({ kind, id: String(id), step: String(step), selection })); } catch {}
+}
+window.ykantorRememberProject = ingatProyek;
+window.ykantorLastProject = bacaProyekTerakhir;
+function kirimSnapshotKatalog() {
+  const snapshot = { status: statusKatalog, animationStatus: statusAnimation, episodes: window.ykantorEpisodes || [], edits: window.ykantorEdits || [], animations: daftarAnimationTerakhir };
+  window.ykantorCatalogSnapshot = snapshot;
+  window.dispatchEvent(new CustomEvent("ykantor:catalog", { detail: snapshot }));
+}
+async function ambil() {
+  if (demo) return false;
+  const nomor = ++nomorAmbil;
+  try {
+    const [s, e, v, animation] = await Promise.all([
       fetch("/status.json", { cache: "no-store" }),
       fetch("/episodes.json", { cache: "no-store" }),
       fetch("/edits.json", { cache: "no-store" }),
+      panggil("/api/animation").catch(() => null),
     ]);
     if (!s.ok || !e.ok || !v.ok) throw new Error("gagal");
-    terapkanStatus(await s.json());
-    const daftar = await e.json();
+    const [status, daftar, daftarEdit] = await Promise.all([s.json(), e.json(), v.json()]);
+    if (nomor !== nomorAmbil) return false;
+    terapkanStatus(status);
     terapkanEpisode(daftar);
-    daftarEditTerakhir = await v.json();
-    isiPilihan(daftar, daftarEditTerakhir);
+    daftarEditTerakhir = daftarEdit;
+    window.ykantorEpisodes = daftar;
+    window.ykantorEdits = daftarEdit;
+    if (Array.isArray(animation?.projects)) {
+      daftarAnimationTerakhir = animation.projects;
+      statusAnimation = "siap";
+    } else statusAnimation = "gagal";
+    statusKatalog = "siap";
+    isiPilihan(daftar, daftarEditTerakhir, daftarAnimationTerakhir);
     tampilkanInfoEdit();
     setSambungan(true);
+    return true;
   } catch {
-    setSambungan(false);
+    if (nomor === nomorAmbil) {
+      statusKatalog = "gagal";
+      kirimSnapshotKatalog();
+      setSambungan(false);
+    }
+    return false;
   }
 }
+window.ykantorRefreshProjects = ambil;
 
 /* ---------- Mode demo: hanya tampilan, tidak mengubah status.json ---------- */
 const URUTAN_DEMO = [
@@ -257,12 +298,18 @@ const HEADER_UBAH = { "X-Kantorin": "1" };
 const NAMA_SAH = /^[a-z0-9][a-z0-9-]{0,39}$/;
 const formEl = document.getElementById("formBahan");
 const pesanFormEl = document.getElementById("pesanForm");
+const motionModeEl = document.getElementById("inMotionMode");
+const motionThemeEl = document.getElementById("inMotionTheme");
+const motionBriefEl = document.getElementById("inMotionBrief");
+const motionAssetsEl = document.getElementById("inMotionAssets");
+let motionCatalog = { themes: [], assets: [] };
 const pilihEl = document.getElementById("pilihEpisode");
 const tombolRenderEl = document.getElementById("tombolRender");
 const pesanRenderEl = document.getElementById("pesanRender");
 const batangEl = document.getElementById("batangIsi");
 const logEl = document.getElementById("logRender");
 const tombolPreviewEl = document.getElementById("tombolPreview");
+const tombolHapusEditEl = document.getElementById("tombolHapusEdit");
 const tombolBatalEl = document.getElementById("tombolBatal");
 const pesanPreviewEl = document.getElementById("pesanPreview");
 const formEditEl = document.getElementById("formEditVideo");
@@ -270,11 +317,26 @@ const pesanEditEl = document.getElementById("pesanEdit");
 const infoEditEl = document.getElementById("infoEdit");
 const tombolSalinInfoEl = document.getElementById("tombolSalinInfo");
 const inputNamaEditEl = document.getElementById("inNamaEdit");
+const inputVideoSumberEl = document.getElementById("inVideoSumber");
 const naskahEditEl = document.getElementById("inNaskahEdit");
 let daftarEditTerakhir = [];
 let jobJalan = false;
+let jobSnapshot = { known: false, status: "unknown", episode: null, jenis: null, persen: null };
 let previewData = { status: "mati", episode: null, jenis: null, url: null };
 let previewSibuk = false;
+window.ykantorStatusSnapshot = () => {
+  const message = elemen.animator.pesan.textContent;
+  const status = [...elemen.animator.sec.classList].find((name) => name.startsWith("s-"))?.slice(2) || "nunggu";
+  return {
+    demo,
+    connected: sambunganEl.classList.contains("nyambung"),
+    animator: { status, message },
+    job: { ...jobSnapshot },
+    preview: { status: previewData.status, episode: previewData.episode, jenis: previewData.jenis },
+    transcription: !demo && /transkrip|whisper/i.test(message) ? message : null,
+  };
+};
+let tabPreview = null;
 
 function tulisPesan(el, teks, ok) {
   el.textContent = teks;
@@ -322,6 +384,85 @@ async function ambilKode(kodeRoot, kodeVideo, lain) {
   };
 }
 
+function renderMotionMode() {
+  const mode = motionModeEl.value;
+  document.getElementById("inMotionThemeField").hidden = mode !== "theme";
+  document.getElementById("inMotionBriefField").hidden = mode !== "custom";
+}
+
+function renderMotionCatalog() {
+  const priorTheme = motionThemeEl.value;
+  const priorAssets = new Set([...motionAssetsEl.selectedOptions].map((option) => option.value));
+  motionThemeEl.replaceChildren(new Option("Pilih tema kompatibel", ""));
+  for (const theme of motionCatalog.themes || []) {
+    const compatible = Array.isArray(theme.supportedModes) && theme.supportedModes.includes("motion");
+    const option = new Option(`${theme.name} · ${theme.category}${theme.archived ? " · diarsipkan" : compatible ? "" : " · kompatibilitas belum diketahui"}`, `${theme.id}@${theme.version}`);
+    option.disabled = theme.archived || !compatible;
+    motionThemeEl.add(option);
+  }
+  if (priorTheme && ![...motionThemeEl.options].some((option) => option.value === priorTheme)) {
+    const option = new Option(`${priorTheme} · tidak tersedia/kompatibel`, priorTheme);
+    option.disabled = true;
+    motionThemeEl.add(option);
+  }
+  motionThemeEl.value = priorTheme;
+  motionAssetsEl.replaceChildren(...(motionCatalog.assets || []).filter((asset) => !asset.archived).map((asset) => {
+    const option = new Option(`${asset.name} · ${asset.category} · ${asset.theme}`, asset.key);
+    option.selected = priorAssets.has(asset.key);
+    return option;
+  }));
+}
+
+function motionCreativePayload() {
+  const value = motionThemeEl.value;
+  const [themeId, themeVersion] = value ? value.split("@") : [];
+  return {
+    mode: motionModeEl.value,
+    brief: motionBriefEl.value,
+    theme: themeId ? { id: themeId, version: themeVersion } : null,
+    assets: [...motionAssetsEl.selectedOptions].map((option) => {
+      const asset = motionCatalog.assets.find((item) => item.key === option.value);
+      return asset ? { id: asset.id, hash: asset.hash, themeId: asset.themeId, themeVersion: asset.themeVersion } : null;
+    }).filter(Boolean),
+  };
+}
+
+function setMotionCreative(value = {}) {
+  const creative = value || {};
+  motionModeEl.value = ["auto", "theme", "custom"].includes(creative.mode) ? creative.mode : "auto";
+  motionBriefEl.value = creative.brief || "";
+  const theme = creative.theme;
+  const themeValue = theme?.id && theme?.version ? `${theme.id}@${theme.version}` : "";
+  if (themeValue && ![...motionThemeEl.options].some((option) => option.value === themeValue)) {
+    const option = new Option(`${theme.id} · kompatibilitas tidak diketahui`, themeValue);
+    option.disabled = true;
+    motionThemeEl.add(option);
+  }
+  motionThemeEl.value = themeValue;
+  const selected = new Set((creative.assets || []).map((asset) => `${asset.id}@${asset.hash}@${asset.themeId}@${asset.themeVersion}`));
+  for (const option of motionAssetsEl.options) option.selected = selected.has(option.value);
+  renderMotionMode();
+}
+
+async function loadMotionCreative(name) {
+  if (!NAMA_SAH.test(name || "")) return;
+  try {
+    const result = await panggil(`/api/episode/${name}/creative`, { method: "GET" });
+    setMotionCreative(result.creative);
+  } catch (error) {
+    if (!/Proyek episode tidak ditemukan/.test(error.message)) tulisPesan(pesanFormEl, error.message, false);
+  }
+}
+
+async function simpanArahMotion(name = document.getElementById("inEpisode").value.trim()) {
+  if (!NAMA_SAH.test(name || "")) throw Error("Nama episode: huruf kecil, angka, dan tanda minus saja.");
+  const creative = motionCreativePayload();
+  const result = await panggil(`/api/episode/${name}/creative`, { method: "PUT", body: JSON.stringify(creative) });
+  setMotionCreative(result.creative);
+  tulisPesan(pesanFormEl, "Arah visual Motion Graphics tersimpan untuk episode ini.", true);
+  return result.creative;
+}
+
 formEl.addEventListener("submit", async (ev) => {
   ev.preventDefault();
   const nama = document.getElementById("inEpisode").value.trim();
@@ -338,6 +479,7 @@ formEl.addEventListener("submit", async (ev) => {
   const tombol = document.getElementById("tombolKirim");
   tombol.disabled = true;
   try {
+    await simpanArahMotion(nama);
     const hasil = [];
     const peringatan = [];
     const kode = await ambilKode(kodeRoot, kodeVideo, lain);
@@ -391,38 +533,57 @@ function namaAudioAman(nama) {
   return dasar ? `${dasar}.${m[2].toLowerCase()}` : null;
 }
 
+function teksInfoEdit(nama, info, edit, namaVideo = "") {
+  const audio = Object.entries((edit && edit.audio) || {});
+  const baris = [
+    `Proyek: ${nama || "belum diberi nama"}`,
+    ...(namaVideo ? [`Video: ${namaVideo}`] : []),
+    `Durasi: ${info.durasiDtk} detik`,
+    `Ukuran: ${info.lebar}x${info.tinggi}`,
+    `FPS: ${info.fps}`,
+    `Audio asli video: ${info.adaAudio ? "ada" : "tidak ada"}`,
+    `Audio tambahan: ${audio.length ? audio.map(([f, a]) => `${f} (${a.durasiDtk.toFixed(2)} detik)`).join(", ") : "belum ada"}`,
+    `Kode edit bebas: ${edit && edit.kode && edit.kode.length ? edit.kode.join(", ") : "belum ada"}`,
+  ];
+  const naskah = naskahEditEl.value.trim();
+  if (naskah) baris.push("", "Naskah / transkrip:", naskah);
+  return baris.join("\n");
+}
+
 function tampilkanInfoEdit() {
   const nama = inputNamaEditEl.value.trim();
+  const video = inputVideoSumberEl.files[0];
   const edit = daftarEditTerakhir.find((item) => item.nama === nama && item.adaVideo);
+  if (video) {
+    infoEditEl.hidden = false;
+    infoEditEl.textContent = `Video dipilih: ${video.name} (${(video.size / 1048576).toFixed(1)} MB). Klik “Salin info untuk AI” untuk memeriksa metadata tanpa menyimpan proyek.`;
+    tombolSalinInfoEl.disabled = false;
+    return;
+  }
   infoEditEl.hidden = !edit;
   tombolSalinInfoEl.disabled = !edit;
   if (!edit) {
     infoEditEl.textContent = "";
     return;
   }
-  const info = edit.info;
-  const audio = Object.entries(edit.audio || {});
-  const baris = [
-    `Proyek: ${nama}`,
-    `Durasi: ${info.durasiDtk} detik`,
-    `Ukuran: ${info.lebar}x${info.tinggi}`,
-    `FPS: ${info.fps}`,
-    `Audio asli video: ${info.adaAudio ? "ada" : "tidak ada"}`,
-    `Audio tambahan: ${audio.length ? audio.map(([f, a]) => `${f} (${a.durasiDtk.toFixed(2)} detik)`).join(", ") : "belum ada"}`,
-    `Kode edit bebas: ${edit.kode && edit.kode.length ? edit.kode.join(", ") : "belum ada"}`,
-  ];
-  const naskah = naskahEditEl.value.trim();
-  if (naskah) baris.push("", "Naskah / transkrip:", naskah);
-  infoEditEl.textContent = baris.join("\n");
+  infoEditEl.textContent = teksInfoEdit(nama, edit.info, edit);
 }
 
 inputNamaEditEl.addEventListener("input", tampilkanInfoEdit);
+inputNamaEditEl.addEventListener("change",()=>{
+  const name=inputNamaEditEl.value.trim();
+  if(NAMA_SAH.test(name)){
+    window.proyekStudio="edit/"+name;
+    window.ykantorOfficeSync?.();
+  }
+});
+inputVideoSumberEl.addEventListener("change", tampilkanInfoEdit);
 naskahEditEl.addEventListener("input", tampilkanInfoEdit);
 
 formEditEl.addEventListener("submit", async (ev) => {
   ev.preventDefault();
   const nama = inputNamaEditEl.value.trim();
-  const inputVideo = document.getElementById("inVideoSumber");
+  const inputVideo = inputVideoSumberEl;
   const inputRencana = document.getElementById("inRencanaEdit");
   const inputAudio = document.getElementById("inAudioEdit");
   const inputKode = document.getElementById("inKodeEdit");
@@ -457,11 +618,13 @@ formEditEl.addEventListener("submit", async (ev) => {
   const tombol = document.getElementById("tombolSimpanEdit");
   const tersimpan = [];
   tombol.disabled = true;
+  let batch;
   try {
+    batch = await panggil('/api/v22/begin/'+nama,{method:"POST"});
+    const headers={"x-ykantor-batch":batch.token};
     if (video) {
       tulisPesan(pesanEditEl, "Menyimpan dan memeriksa video MP4. File besar bisa memakan waktu...");
-      await panggil(`/api/edit/${nama}/video`, { method: "PUT", body: video });
-      inputVideo.value = "";
+      await panggil(`/api/edit/${nama}/video`, { method: "PUT", headers, body: video });
       tersimpan.push("video");
     }
     if (audioBaru.length) {
@@ -469,27 +632,28 @@ formEditEl.addEventListener("submit", async (ev) => {
       for (const f of audioBaru) {
         const berkas = namaAudioAman(f.name);
         tulisPesan(pesanEditEl, `Menyimpan audio ${berkas}...`);
-        await panggil(`/api/edit/${nama}/audio?nama=${encodeURIComponent(berkas)}`, { method: "PUT", body: f });
+        await panggil(`/api/edit/${nama}/audio?nama=${encodeURIComponent(berkas)}`, { method: "PUT", headers, body: f });
         namaAudio.push(berkas);
       }
-      inputAudio.value = "";
       tersimpan.push(`audio (${namaAudio.join(", ")})`);
     }
     if (rencana) {
       tulisPesan(pesanEditEl, "Memeriksa rencana edit AI...");
-      const hasil = await panggil(`/api/edit/${nama}/rencana`, { method: "PUT", body: isiRencana });
-      inputRencana.value = "";
+      const hasil = await panggil(`/api/edit/${nama}/rencana`, { method: "PUT", headers, body: isiRencana });
       tersimpan.push(`rencana (${hasil.jumlahGrafis} grafis)`);
     }
     if (kodeBaru.length) {
       const urut = [...kodeBaru].sort((a, b) => (b.name === "EditSaya.tsx") - (a.name === "EditSaya.tsx"));
       for (const f of urut) {
         tulisPesan(pesanEditEl, `Menyimpan kode ${f.name}...`);
-        await panggil(`/api/edit/${nama}/kode?nama=${encodeURIComponent(f.name)}`, { method: "PUT", body: await f.text() });
+        await panggil(`/api/edit/${nama}/kode?nama=${encodeURIComponent(f.name)}`, { method: "PUT", headers, body: await f.text() });
       }
-      inputKode.value = "";
       tersimpan.push(`kode (${urut.map((f) => f.name).join(", ")})`);
     }
+    await panggil('/api/v22/finish/'+nama,{method:"POST",body:JSON.stringify(batch)});
+    batch=null;
+    for(const field of [inputVideo,inputAudio,inputRencana,inputKode])field.value="";
+    window.proyekStudio="edit/"+nama;
     const langkah = kodeBaru.length || rencana
       ? "Pilih proyek di menu Render untuk preview."
       : "Minta rencana JSON atau kode EditSaya.tsx kepada AI, lalu simpan sebelum preview.";
@@ -502,8 +666,8 @@ formEditEl.addEventListener("submit", async (ev) => {
       if (await mulaiPreview(`${jenisAktif}:${nama}`)) pesanEditEl.textContent += " Refresh halaman preview jika hasil belum berubah.";
     }
   } catch (e) {
-    const awal = tersimpan.length ? `${tersimpan.join(" + ")} sudah tersimpan. ` : "";
-    tulisPesan(pesanEditEl, awal + e.message, false);
+    if(batch)await panggil('/api/v22/abort/'+nama,{method:"POST",body:JSON.stringify(batch)}).catch(()=>{});
+    tulisPesan(pesanEditEl, e.message, false);
     await ambil();
   } finally {
     tombol.disabled = false;
@@ -511,12 +675,30 @@ formEditEl.addEventListener("submit", async (ev) => {
 });
 
 tombolSalinInfoEl.addEventListener("click", async () => {
+  const video = inputVideoSumberEl.files[0];
+  let teks = infoEditEl.textContent;
+  tombolSalinInfoEl.disabled = true;
   try {
+    if (video) {
+      if (!/\.mp4$/i.test(video.name)) throw new Error("video sumber harus berupa file .mp4");
+      if (video.size > 2 * 1024 * 1024 * 1024) throw new Error("video melebihi batas 2 GB");
+      tulisPesan(pesanEditEl, "Memeriksa info video sementara di server lokal; file tidak disimpan...");
+      const hasil = await panggil("/api/edit/info", { method: "POST", body: video });
+      const nama = inputNamaEditEl.value.trim();
+      const edit = daftarEditTerakhir.find((item) => item.nama === nama);
+      teks = teksInfoEdit(nama, hasil.info, edit, video.name);
+      infoEditEl.textContent = teks;
+      infoEditEl.hidden = false;
+    }
+    if (!teks.trim()) throw new Error("pilih video MP4 atau masukkan nama proyek yang sudah punya video tersimpan");
     if (!navigator.clipboard) throw new Error("clipboard tidak tersedia");
-    await navigator.clipboard.writeText(infoEditEl.textContent);
-    tulisPesan(pesanEditEl, "Info video disalin. Tempel bersama prompt edit di AI.", true);
+    await navigator.clipboard.writeText(teks);
+    tulisPesan(pesanEditEl, "Info video disalin. Video yang dipilih hanya diperiksa sementara, tidak disimpan sebagai bahan edit.", true);
   } catch (e) {
-    tulisPesan(pesanEditEl, `Tidak bisa menyalin otomatis (${e.message}). Salin teks info video di bawah secara manual.`, false);
+    const manual = infoEditEl.textContent.trim();
+    tulisPesan(pesanEditEl, `Tidak bisa menyalin info: ${e.message}.${manual ? " Jika info sudah tampil, salin teksnya secara manual dari kotak di atas." : ""}`, false);
+  } finally {
+    tombolSalinInfoEl.disabled = !inputVideoSumberEl.files[0] && !daftarEditTerakhir.some((item) => item.nama === inputNamaEditEl.value.trim() && item.adaVideo);
   }
 });
 
@@ -536,37 +718,63 @@ document.getElementById("tombolPeriksa").addEventListener("click", async () => {
   }
 });
 
-function isiPilihan(daftar, daftarEdit) {
-  const siap = [
-    ...daftar.filter((e) => e.adaNaskah).map((e) => ({
-      nilai: e.episode,
-      label: `${e.episode}${e.adaVoice ? "" : " (tanpa voice)"}`,
-    })),
+function isiPilihan(daftar, daftarEdit, daftarAnimation = daftarAnimationTerakhir) {
+  const episodes = daftar.filter((e) => e.adaNaskah).map((e) => ({
+    nilai: e.episode,
+    id: e.episode,
+    kind: "motion",
+    label: `${e.judul ? `${e.judul} · ` : ""}${e.episode} · ${e.scene || 0} scene · ${e.durasiDtk ?? "durasi perkiraan"} dtk · ${e.adaVoice ? "voice tersedia" : "tanpa voice"}${e.adaKode ? " · kode tersedia" : ""}`,
+  }));
+  const edits = [
     ...daftarEdit.filter((e) => e.siap).map((e) => ({
-      nilai: `edit:${e.nama}`,
-      label: `${e.nama} (edit MP4 JSON)`,
+      nilai: `edit:${e.nama}`, id: e.nama, kind: "video", label: `${e.nama} · MP4 + rencana edit`,
     })),
     ...daftarEdit.filter((e) => e.siapKode).map((e) => ({
-      nilai: `kode:${e.nama}`,
-      label: `${e.nama} (edit MP4 kode)`,
+      nilai: `kode:${e.nama}`, id: e.nama, kind: "video", label: `${e.nama} · MP4 + kode edit`,
     })),
   ];
-  const html = siap.length
-    ? siap.map((e) => `<option value="${escapeHtml(e.nilai)}">${escapeHtml(e.label)}</option>`).join("")
-    : '<option value="">belum ada episode</option>';
-  if (html !== pilihEl.dataset.html) {
-    const lama = pilihEl.dataset.pilih || pilihEl.value;
-    pilihEl.innerHTML = html;
-    pilihEl.dataset.html = html;
-    if (siap.some((e) => e.nilai === lama)) pilihEl.value = lama;
-  } else if (pilihEl.dataset.pilih && siap.some((e) => e.nilai === pilihEl.dataset.pilih)) {
-    pilihEl.value = pilihEl.dataset.pilih;
-  }
+  const animations = daftarAnimation.map((item) => ({
+    nilai: `animation:${item.id}`, id: item.id, kind: "animation",
+    label: `${item.title || item.name || item.id} · ${item.id} · ${item.durationSeconds ?? "durasi"} dtk · ${item.width || "?"}×${item.height || "?"} · ${item.fps || "?"} fps · ${item.codeReady ? "kode siap" : "belum ada kode"}`,
+  }));
+  const group = (label, items) => items.length
+    ? `<optgroup label="${escapeHtml(label)}">${items.map((item) => `<option value="${escapeHtml(item.nilai)}">${escapeHtml(item.label)}</option>`).join("")}</optgroup>`
+    : "";
+  let html = '<option value="">Pilih jenis dan proyek…</option>' +
+    group("Edit Video", edits) + group("Motion Graphics", episodes);
+  if (animations.length) html += group(statusAnimation === "gagal" ? "Animation Studio · data terakhir (gagal diperbarui)" : "Animation Studio", animations);
+  else if (statusAnimation !== "siap") html += `<optgroup label="Animation Studio"><option value="" disabled>${statusAnimation === "memuat" ? "Memuat daftar…" : "Daftar gagal dimuat; coba lagi"}</option></optgroup>`;
+  else html += '<optgroup label="Animation Studio"><option value="" disabled>Belum ada proyek Animation Studio</option></optgroup>';
+
+  const records = [...episodes, ...edits, ...(statusAnimation === "siap" ? animations : [])];
+  const prior = pilihEl.dataset.pilih || pilihEl.value;
+  const priorIsValid = records.some((item) => item.nilai === prior);
+  const resolveMemory = (saved) => {
+    if (!saved) return "";
+    const candidates = records.filter((item) => item.kind === saved.kind && item.id === saved.id);
+    if (saved.kind === "video" && candidates.some((item) => item.nilai === saved.selection)) return saved.selection;
+    return candidates[0]?.nilai || "";
+  };
+  const resolvePreview = (p) => {
+    if (!p?.episode || !["siap", "menyalakan"].includes(p.status)) return "";
+    const type = ({ episode: "motion", animation: "animation", edit: "video", kode: "video" })[p.jenis];
+    const candidates = records.filter((item) => item.id === p.episode && (!type || item.kind === type) &&
+      (p.jenis !== "edit" || item.nilai.startsWith("edit:")) && (p.jenis !== "kode" || item.nilai.startsWith("kode:")));
+    return candidates.length === 1 ? candidates[0].nilai : "";
+  };
+  pilihEl.innerHTML = html;
+  if (priorIsValid) pilihEl.value = prior;
+  else if (!pilihanManual && statusKatalog === "siap") {
+    pilihEl.value = resolveMemory(bacaProyekTerakhir()) || resolvePreview(previewData);
+  } else pilihEl.value = "";
   delete pilihEl.dataset.pilih;
   aturTombol();
+  window.ykantorSetProject?.(pilihEl.value);
+  kirimSnapshotKatalog();
 }
 
 function pilihanTerpilih(nilai) {
+  if (nilai.startsWith("animation:")) return { nama: nilai.slice("animation:".length), jenis: "animation" };
   const m = /^(edit|kode):(.+)$/.exec(nilai);
   return m ? { nama: m[2], jenis: m[1] } : { nama: nilai, jenis: "episode" };
 }
@@ -577,20 +785,33 @@ function endpointEdit(nama, jenis, aksi) {
 
 function aturTombol() {
   const adaPilihan = !!pilihEl.value;
-  tombolRenderEl.disabled = jobJalan || previewSibuk || !adaPilihan;
-  tombolPreviewEl.disabled = jobJalan || previewSibuk || !adaPilihan;
+  const selected = adaPilihan ? pilihanTerpilih(pilihEl.value) : null;
+  const animation = selected?.jenis === "animation"
+    ? daftarAnimationTerakhir.find((item) => item.id === selected.nama)
+    : null;
+  const kodeSiap = selected?.jenis !== "animation" || animation?.codeReady === true;
+  tombolRenderEl.disabled = jobJalan || previewSibuk || !adaPilihan || !kodeSiap;
+  tombolPreviewEl.disabled = jobJalan || previewSibuk || !adaPilihan || !kodeSiap;
+  tombolRenderEl.title = selected?.jenis === "animation" && !kodeSiap ? "Simpan kode AnimationScene yang kompatibel sebelum render." : "";
+  tombolPreviewEl.title = selected?.jenis === "animation" && !kodeSiap ? "Simpan kode AnimationScene yang kompatibel sebelum preview." : "";
+  tombolHapusEditEl.disabled = jobJalan || previewSibuk || !["edit", "kode"].includes(selected?.jenis);
   tombolBatalEl.hidden = !jobJalan;
 }
 
 async function mulaiPreview(nilai) {
   const { nama, jenis } = pilihanTerpilih(nilai);
   previewSibuk = true;
+  window.ykantorOfficeSync?.();
   aturTombol();
   tulisPesan(pesanPreviewEl, `Menyiapkan preview ${nama}... (pertama kali bisa 1 menit)`);
   try {
-    const endpoint = jenis === "episode" ? `/api/preview/${nama}` : endpointEdit(nama, jenis, "preview");
+    const endpoint = jenis === "animation"
+      ? `/api/animation/${encodeURIComponent(nama)}/preview`
+      : jenis === "episode" ? `/api/preview/${encodeURIComponent(nama)}` : endpointEdit(encodeURIComponent(nama), jenis, "preview");
+    tulisPesan(pesanPreviewEl, `Menyiapkan preview ${namaJenisPreview(jenis)} · ${nama}… (pertama kali bisa 1 menit)`);
     const r = await panggil(endpoint, { method: "POST" });
     previewData = r.preview;
+    window.ykantorOfficeSync?.();
     tampilkanPreview();
     return true;
   } catch (e) {
@@ -598,8 +819,13 @@ async function mulaiPreview(nilai) {
     return false;
   } finally {
     previewSibuk = false;
+    window.ykantorOfficeSync?.();
     aturTombol();
   }
+}
+
+function namaJenisPreview(jenis) {
+  return ({ animation: "Animation Studio", episode: "Motion Graphics", edit: "Edit Video", kode: "Edit Video · kode" })[jenis] || "Proyek";
 }
 
 function tampilkanPreview() {
@@ -609,41 +835,154 @@ function tampilkanPreview() {
     pesanPreviewEl.classList.remove("pesan-gagal");
     pesanPreviewEl.classList.add("pesan-ok");
     pesanPreviewEl.innerHTML =
-      `Preview ${escapeHtml(p.episode || "")} siap.` +
-      `<a href="${escapeHtml(p.url)}" target="_blank" rel="noopener">Buka preview</a>` +
+      `Preview ${escapeHtml(namaJenisPreview(p.jenis))} · ${escapeHtml(p.episode || "")} siap. ` +
+      `<a href="${escapeHtml(p.url)}" target="ykantor-preview" id="bukaPreview">Buka preview</a>` +
       `<a href="#" id="tutupPreview">Tutup preview</a>`;
+    document.getElementById("bukaPreview").addEventListener("click", (ev) => {
+      const tab = window.open(p.url, "ykantor-preview");
+      if (tab) {
+        ev.preventDefault();
+        tabPreview = tab;
+        window.ykantorPreviewTab = tab;
+      }
+    });
     document.getElementById("tutupPreview").addEventListener("click", async (ev) => {
       ev.preventDefault();
       try {
         await panggil("/api/preview-mati", { method: "POST" });
-      } catch {}
+      } catch (error) {
+        tulisPesan(pesanPreviewEl, "Preview gagal ditutup: " + error.message, false);
+        return;
+      }
+      const tab = window.ykantorPreviewTab || tabPreview;
+      if (tab && !tab.closed) tab.close();
+      window.ykantorPreviewTab = null;
+      tabPreview = null;
       cekPreview();
     });
   } else if (p.status === "menyalakan") {
-    tulisPesan(pesanPreviewEl, `Menyalakan preview ${p.episode || ""}... (pertama kali bisa 1 menit)`);
+    tulisPesan(pesanPreviewEl, `Menyalakan preview ${namaJenisPreview(p.jenis)} · ${p.episode || ""}… (pertama kali bisa 1 menit)`);
   } else if (p.status === "mematikan") {
     tulisPesan(pesanPreviewEl, "Menutup preview...");
   } else if (!previewSibuk) {
-    if (p.pesan) tulisPesan(pesanPreviewEl, "Preview: " + p.pesan, false);
-    else tulisPesan(pesanPreviewEl, "Preview: pilih episode atau proyek edit MP4 untuk memeriksa hasil sebelum render.");
+    const failed = p.status === "gagal" || (p.status === "mati" && !!p.pesan);
+    const message = failed ? `Preview gagal: ${p.pesan || "proses preview berhenti."}` :
+      p.pesan ? "Preview: " + p.pesan : "Preview: pilih proyek dari Edit Video, Motion Graphics, atau Animation Studio.";
+    tulisPesan(pesanPreviewEl, message, !failed);
+    if (failed && pilihEl.value) {
+      const retry = document.createElement("button");
+      retry.type = "button"; retry.textContent = "Coba lagi"; retry.className = "preview-retry";
+      retry.onclick = () => mulaiPreview(pilihEl.value);
+      pesanPreviewEl.append(" ", retry);
+    }
   }
+  if (p.episode && (["siap", "menyalakan", "gagal"].includes(p.status) || (p.status === "mati" && p.pesan)) && !pilihEl.value) {
+    const choose = document.createElement("button");
+    choose.type = "button"; choose.textContent = "Pilih proyek preview"; choose.className = "preview-choose";
+    choose.onclick = () => { window.ykantorOpenPanel?.("render"); setTimeout(() => pilihEl.focus(), 0); };
+    pesanPreviewEl.append(" ", choose);
+  }
+}
+
+function previewOption(p) {
+  if (!p?.episode) return "";
+  const expected = ({ episode: "episode", animation: "animation", edit: "edit", kode: "kode" })[p.jenis];
+  const candidates = [...pilihEl.options].filter((option) => {
+    if (!option.value) return false;
+    const selected = pilihanTerpilih(option.value);
+    return selected.nama === p.episode && (!expected || selected.jenis === expected);
+  });
+  return candidates.length === 1 ? candidates[0].value : "";
 }
 
 async function cekPreview() {
   if (demo) return;
   try {
     const r = await fetch("/api/preview", { cache: "no-store" });
-    if (!r.ok) return;
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const p = await r.json();
     const berubah = p.status !== previewData.status || p.url !== previewData.url || p.episode !== previewData.episode ||
       p.jenis !== previewData.jenis || p.pesan !== previewData.pesan;
     previewData = p;
-    if (berubah) tampilkanPreview();
-  } catch {}
+    let restored = false;
+    if (!pilihEl.value && !pilihanManual && ["siap", "menyalakan"].includes(p.status)) {
+      const value = previewOption(p);
+      if (value) {
+        pilihEl.value = value;
+        window.ykantorSetProject?.(value);
+        const selected = pilihanTerpilih(value);
+        ingatProyek(selected.jenis === "animation" ? "animation" : selected.jenis === "episode" ? "motion" : "video", selected.nama, "project", value);
+        aturTombol();
+        restored = true;
+      }
+    }
+    window.ykantorOfficeSync?.();
+    if (berubah || restored) tampilkanPreview();
+  } catch {
+    if (!previewSibuk) {
+      tulisPesan(pesanPreviewEl, "Status preview tidak dapat diperiksa. Periksa koneksi lokal lalu coba lagi.", false);
+      const retry = document.createElement("button");retry.type="button";retry.textContent="Coba lagi";
+      retry.onclick=()=>cekPreview();pesanPreviewEl.append(" ",retry);
+    }
+  }
 }
 
-tombolPreviewEl.addEventListener("click", () => {
+pilihEl.addEventListener("change", () => {
+  pilihanManual = true;
+  if (!pilihEl.value) return;
+  const selected = pilihanTerpilih(pilihEl.value);
+  ingatProyek(selected.jenis === "animation" ? "animation" : selected.jenis === "episode" ? "motion" : "video", selected.nama, "project", pilihEl.value);
+});
+pilihEl.addEventListener("change", aturTombol);
+pilihEl.addEventListener("change", () => {
+  const selected = pilihanTerpilih(pilihEl.value);
+  if (selected.jenis === "episode") {
+    document.getElementById("inEpisode").value = selected.nama;
+    loadMotionCreative(selected.nama);
+  }
+});
+document.getElementById("inEpisode").addEventListener("change", () => loadMotionCreative(document.getElementById("inEpisode").value.trim()));
+motionModeEl.addEventListener("change", renderMotionMode);
+document.getElementById("tombolSimpanArahMotion").addEventListener("click", () => {
+  simpanArahMotion().catch((error) => tulisPesan(pesanFormEl, error.message, false));
+});
+
+async function loadMotionCatalog() {
+  try {
+    const result = await panggil("/api/animation/catalog", { method: "GET" });
+    motionCatalog = result;
+    renderMotionCatalog();
+    await loadMotionCreative(document.getElementById("inEpisode").value.trim());
+  } catch (error) {
+    tulisPesan(pesanFormEl, "Katalog tema/aset belum tersedia: " + error.message, false);
+  }
+}
+loadMotionCatalog();
+
+ tombolPreviewEl.addEventListener("click", () => {
   if (pilihEl.value) mulaiPreview(pilihEl.value);
+});
+
+tombolHapusEditEl.addEventListener("click", async () => {
+  if (!pilihEl.value) return;
+  const { nama, jenis } = pilihanTerpilih(pilihEl.value);
+  if (jenis !== "edit" && jenis !== "kode") return;
+  if (!confirm(`Hapus proyek edit MP4 "${nama}" beserta video sumber, rencana, audio, dan kodenya? MP4 hasil render tidak akan dihapus.`)) return;
+  tombolHapusEditEl.disabled = true;
+  try {
+    await panggil(`/api/edit/${encodeURIComponent(nama)}`, { method: "DELETE" });
+    delete pilihEl.dataset.pilih;
+    const daftarDiperbarui = await ambil();
+    if (daftarDiperbarui) {
+      tulisPesan(pesanPreviewEl, `Proyek edit "${nama}" dihapus. MP4 hasil render tetap tersimpan.`, true);
+    } else {
+      tulisPesan(pesanPreviewEl, `Proyek edit "${nama}" sudah dihapus, tetapi daftar belum bisa diperbarui. Muat ulang halaman.`, false);
+    }
+  } catch (e) {
+    tulisPesan(pesanPreviewEl, `Proyek tidak dihapus: ${e.message}`, false);
+  } finally {
+    aturTombol();
+  }
 });
 
 tombolBatalEl.addEventListener("click", async () => {
@@ -667,9 +1006,11 @@ tombolRenderEl.addEventListener("click", async () => {
   if (jenis === "episode" && !adaVoice && !confirm("Episode ini belum punya voice. Tetap render?")) return;
   tombolRenderEl.disabled = true;
   try {
-    const endpoint = jenis === "episode" ? `/api/render/${nama}` : endpointEdit(nama, jenis, "render");
+    const endpoint = jenis === "animation"
+      ? `/api/animation/${encodeURIComponent(nama)}/render`
+      : jenis === "episode" ? `/api/render/${encodeURIComponent(nama)}` : endpointEdit(encodeURIComponent(nama), jenis, "render");
     await panggil(endpoint, { method: "POST" });
-    tulisPesan(pesanRenderEl, `Render ${nama} dimulai...`);
+    tulisPesan(pesanRenderEl, `Render ${namaJenisPreview(jenis)} · ${nama} dimulai…`);
     cekJob();
   } catch (e) {
     tulisPesan(pesanRenderEl, e.message, false);
@@ -684,10 +1025,12 @@ async function cekJob() {
     if (!r.ok) return;
     const j = await r.json();
     jobJalan = j.status === "jalan";
+    jobSnapshot = { known: true, status: j.status, episode: j.episode || null, jenis: j.jenis || null, persen: Number.isFinite(j.persen) ? j.persen : null };
+    window.ykantorOfficeSync?.();
     batangEl.style.width = (j.status === "selesai" ? 100 : j.persen || 0) + "%";
     logEl.hidden = !(j.log && j.log.length && (jobJalan || j.status === "gagal"));
     logEl.textContent = (j.log || []).slice(-8).join("\n");
-    if (j.status === "jalan") tulisPesan(pesanRenderEl, `Render ${j.episode}: ${j.tahap} ${j.persen}%`);
+    if (j.status === "jalan") tulisPesan(pesanRenderEl, `Render ${namaJenisPreview(j.jenis)} · ${j.episode}: ${j.tahap} ${j.persen}%`);
     else if (j.status === "selesai") tulisPesan(pesanRenderEl, `Selesai: ${j.pesan}`, true);
     else if (j.status === "gagal") tulisPesan(pesanRenderEl, `Gagal: ${j.pesan}`, false);
     else if (j.status === "dibatalkan") tulisPesan(pesanRenderEl, `Render ${j.episode} dibatalkan.`, false);
@@ -718,13 +1061,27 @@ if (langkahUrl !== null && !isNaN(+langkahUrl)) {
   langkahDemo = +langkahUrl;
   jalankanDemo();
   setSambungan(true);
-} else {
-  ambil();
 }
-setInterval(ambil, 2000);
-cekJob();
-ambilHasil();
-setInterval(cekJob, 1500);
-setInterval(ambilHasil, 5000);
-cekPreview();
-setInterval(cekPreview, 2000);
+function pantauTerlihat(fn, jeda) {
+  let timer = null;
+  let berjalan = false;
+  const jadwalkan = () => {
+    clearTimeout(timer);
+    timer = setTimeout(jalankan, document.hidden ? 15000 : jeda);
+  };
+  const jalankan = async () => {
+    if (berjalan) return;
+    if (document.hidden) return jadwalkan();
+    berjalan = true;
+    try { await fn(); } catch {}
+    finally { berjalan = false; jadwalkan(); }
+  };
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) { clearTimeout(timer); void jalankan(); }
+  });
+  void jalankan();
+}
+pantauTerlihat(ambil, 3000);
+pantauTerlihat(cekJob, 2500);
+pantauTerlihat(ambilHasil, 10000);
+pantauTerlihat(cekPreview, 4000);

@@ -1,4 +1,4 @@
-vdimport React from "react";
+import React from "react";
 import { ThreeCanvas } from "@remotion/three";
 import { interpolate, useVideoConfig } from "remotion";
 

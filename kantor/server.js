@@ -5,6 +5,7 @@
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
+const os = require("os");
 const crypto = require("crypto");
 const { spawn, execFile } = require("child_process");
 const {
@@ -17,6 +18,10 @@ const {
 } = require("./validasi-edit-video");
 
 const PORT = Number(process.env.KANTOR_PORT) || 4310;
+const proyekV2 = require("./project-v2");
+const animationStudio = require("./animation-studio");
+const transkripV2 = require("./transcript-v2");
+const tiketPaket = new Map();
 const kantorDir = __dirname;
 const rootDir = path.join(__dirname, "..");
 const inboxDir = path.join(rootDir, "inbox");
@@ -52,6 +57,7 @@ const MIME = {
   ".html": "text/html; charset=utf-8",
   ".css": "text/css; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
   ".json": "application/json; charset=utf-8",
   ".svg": "image/svg+xml",
   ".png": "image/png",
@@ -127,7 +133,7 @@ function daftarHasil() {
 function daftarEditVideo() {
   if (!fs.existsSync(editDir)) return [];
   return fs.readdirSync(editDir, { withFileTypes: true })
-    .filter((e) => e.isDirectory() && NAMA_EPISODE.test(e.name))
+    .filter((e) => e.isDirectory() && NAMA_EPISODE.test(e.name) && !fs.existsSync(path.join(editDir,e.name,".preview")))
     .map((e) => {
       const dir = path.join(editDir, e.name);
       const info = bacaJson(path.join(dir, "info.json"));
@@ -139,6 +145,7 @@ function daftarEditVideo() {
       const adaKode = kode.includes(KODE_UTAMA);
       return {
         nama: e.name,
+        revisi: history(rootDir,e.name).list().at(-1)?.id,
         info,
         audio,
         kode,
@@ -206,7 +213,7 @@ function simpanJsonAtomik(file, data) {
   }
 }
 
-function siapkanEditVideo(nama, mode = "edit") {
+function siapkanEditVideo(nama, mode = "edit", session) {
   const info = periksaEditVideo(nama, mode);
   if (mode === "kode") {
     // Folder aktif hanya salinan kode proyek; isinya diabaikan Git dan selalu diganti utuh.
@@ -217,7 +224,15 @@ function siapkanEditVideo(nama, mode = "edit") {
       fs.copyFileSync(path.join(kodeDir, berkas), path.join(kodeAktifDir, berkas));
     }
   }
-  simpanJsonAtomik(path.join(editDir, "aktif.json"), { nama, mode, revisi: crypto.randomBytes(8).toString("hex") });
+  const folder=path.join(editDir,nama);
+  const aset={};
+  for(const a of v22.assets(folder)){
+    if(!fs.existsSync(path.join(renderDir,"public/aset-v22",a.hash+path.extname(a.nama).toLowerCase().replace(".jpeg",".jpg"))))throw Error("Aset "+a.id+" hilang. Impor ulang tema "+a.tema);
+    aset[a.id]="aset-v22/"+a.hash+path.extname(a.nama).toLowerCase().replace(".jpeg",".jpg");
+  }
+  const revisi=bacaJson(path.join(folder,".preview"))?.id || history(rootDir,nama).list().at(-1)?.id || "awal";
+  const mix=mixer.savedMix(folder,mode,nama);
+  simpanJsonAtomik(path.join(editDir,"aktif.json"),{nama,mode,revisi,aset,mix,session,tema:bacaJson(path.join(folder,"tema.json"))?.gaya});
   return info;
 }
 
@@ -268,6 +283,7 @@ function hentikanProses(p) {
 }
 
 function hentikanSemua() {
+  transkripV2.stopAll();
   for (const p of prosesAktif) hentikanProses(p);
 }
 for (const sinyal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
@@ -322,14 +338,24 @@ async function jalankanRender(nama, jenis = "episode") {
     prosesRender = null;
     return kode;
   };
+  let animationEntry = null;
 
   try {
     setStatus("animator", "kerja", `menyiapkan ${nama}`);
     let kode;
+    if(prosesPreview){
+      const closing=prosesPreviewSelesai;
+      matikanPreview();
+      await tungguPreviewTutup(closing);
+    }
     const editor = ENTRY_EDIT[jenis];
     if (editor) {
       const info = siapkanEditVideo(nama, jenis);
+      job.revisi=bacaJson(path.join(editDir,"aktif.json")).revisi;
       catat(`Video ${info.lebar}x${info.tinggi}, ${info.fps} fps, ${info.durasiDtk} detik.`);
+    } else if (jenis === "animation") {
+      animationEntry = animationStudio.prepare(rootDir, nama);
+      catat(`Animation Studio ${animationEntry.project.format.width}x${animationEntry.project.format.height}, ${animationEntry.project.format.fps} fps, ${animationEntry.project.format.durationSeconds} detik.`);
     } else {
       kode = await langkah("node", ["cek-inbox.js"], rootDir, catat);
       if (renderDibatalkan) return batal();
@@ -341,16 +367,18 @@ async function jalankanRender(nama, jenis = "episode") {
     if (preview.status !== "mati" && preview.jenis === jenis) preview.episode = nama;
 
     fs.mkdirSync(hasilDir, { recursive: true });
-    const berkas = namaHasil(editor ? `${editor.awalan}-${nama}` : nama);
+    const berkas = namaHasil(editor ? `${editor.awalan}-${nama}` : jenis === "animation" ? `animation-${nama}` : nama);
     job.tahap = "render";
     job.output = berkas;
     setStatus("animator", "kerja", "render 0%");
 
     let terakhir = -1;
-    const perintah = editor ? "npx" : "npm";
+    const perintah = editor || animationEntry ? "npx" : "npm";
     const args = editor
       ? ["remotion", "render", editor.entry, editor.composition]
-      : ["run", "render", "--"];
+      : animationEntry
+        ? ["remotion", "render", animationEntry.entry, animationEntry.composition]
+        : ["run", "render", "--"];
     kode = await langkah(
       perintah,
       [...args, "--output", path.join("hasil", berkas), "--overwrite=false", "--concurrency=1"],
@@ -411,8 +439,8 @@ async function tungguPreviewTutup(selesai) {
   }
 }
 
-async function siapkanPreview(nama, jenis = "episode") {
-  if (prosesPreview && (preview.jenis !== jenis || preview.status === "mematikan")) {
+async function siapkanPreview(nama, jenis = "episode", session) {
+  if (prosesPreview && (ENTRY_EDIT[jenis] || preview.jenis !== jenis || preview.episode !== nama || preview.status === "mematikan")) {
     const selesai = prosesPreviewSelesai;
     if (preview.status !== "mematikan") matikanPreview();
     await tungguPreviewTutup(selesai);
@@ -422,13 +450,19 @@ async function siapkanPreview(nama, jenis = "episode") {
     log.push(b);
     if (log.length > 40) log.shift();
   };
+  let previewEntry = "src/index.preview-v2.ts";
   if (ENTRY_EDIT[jenis]) {
-    const info = siapkanEditVideo(nama, jenis);
+    const info = siapkanEditVideo(nama, jenis, session);
     catat(`Video ${info.lebar}x${info.tinggi}, ${info.fps} fps, ${info.durasiDtk} detik.`);
+  } else if (jenis === "animation") {
+    const ready = animationStudio.prepare(rootDir, nama);
+    previewEntry = ready.entry;
+    catat(`Animation Studio ${ready.project.format.width}x${ready.project.format.height}, ${ready.project.format.fps} fps.`);
   } else {
     let kode = await jalankan("node", ["cek-inbox.js"], rootDir, catat);
     if (kode === 0) kode = await jalankan("node", ["siapkan-episode.js", nama], rootDir, catat);
     if (kode !== 0) throw new Error("gagal menyiapkan episode untuk preview");
+    proyekV2.previewEpisode(renderDir);
   }
   preview.log = log;
   preview.episode = nama;
@@ -441,7 +475,7 @@ async function siapkanPreview(nama, jenis = "episode") {
   const preload = path.join(kantorDir, "preview-lokal.js").replace(/\\/g, "/");
   const env = { ...process.env, NODE_OPTIONS: `${process.env.NODE_OPTIONS || ""} --require "${preload}"`.trim() };
   const args = ["remotion", "studio"];
-  if (ENTRY_EDIT[jenis]) args.push(ENTRY_EDIT[jenis].entry);
+  args.push(ENTRY_EDIT[jenis]?.entry || previewEntry);
   args.push("--port", String(PREVIEW_PORT), "--no-open");
   const { proses, selesai } = mulaiProses(
     "npx",
@@ -465,6 +499,9 @@ async function siapkanPreview(nama, jenis = "episode") {
     prosesPreview = null;
     prosesPreviewSelesai = null;
     const dimatikan = preview.status === "mematikan";
+    if(/^v22-[a-f0-9]{32}$/.test(nama) && fs.existsSync(path.join(editDir,nama,".preview"))){
+      fs.rmSync(path.join(editDir,nama),{recursive:true,force:true});
+    }
     preview = { ...preview, status: "mati", url: null, pesan: dimatikan || !kodeKeluar ? "" : "preview berhenti, lihat log" };
   });
 }
@@ -611,6 +648,16 @@ async function pasangVideoBaru(sementara, tujuan) {
 }
 
 const editSibuk = new Set();
+const mixer = require("./mixer");
+const {history} = require("./versi");
+const v22 = require("./rute-v22").routes(rootDir,bacaBody,kirimJson,
+  name => editSibuk.has(name) || previewSibuk || job.status==="jalan" ||
+    ["jalan","membatalkan"].includes(transkripV2.status("edit:"+name).status),
+  async (name,mode)=>{
+    previewSibuk=true;
+    try { await siapkanPreview(name,mode); }
+    finally { previewSibuk=false; }
+  },kirimVideo);
 
 function validasiKode(jenis, teks) {
   if (!teks.trim()) return "file kosong";
@@ -684,10 +731,10 @@ function aksesDiizinkan(req, ubah) {
   return !origin || ORIGIN_SAH.includes(origin);
 }
 
-function kirimVideo(req, res, file) {
+function kirimVideo(req, res, file, mime=MIME[".mp4"]) {
   const st = fs.statSync(file);
   const range = req.headers.range;
-  const kepala = { "Content-Type": MIME[".mp4"], "Accept-Ranges": "bytes", "Cache-Control": "no-store" };
+  const kepala = { "Content-Type": mime, "Accept-Ranges": "bytes", "Cache-Control": "no-store" };
   const m = range && /^bytes=(\d*)-(\d*)$/.exec(range);
   if (m) {
     const mulai = m[1] ? Number(m[1]) : Math.max(0, st.size - Number(m[2]));
@@ -701,6 +748,112 @@ function kirimVideo(req, res, file) {
   }
   res.writeHead(200, { ...kepala, "Content-Length": st.size });
   fs.createReadStream(file).pipe(res);
+}
+
+async function simpanSetelanSafeZone(file, settings) {
+  // Studio may briefly hold its static file open on Windows while reading it.
+  const temp = path.join(renderDir, ".safe-zone-" + crypto.randomBytes(8).toString("hex") + ".tmp");
+  try {
+    await fs.promises.writeFile(temp, JSON.stringify(settings, null, 2) + "\n", { flag: "wx" });
+    for (let attempt = 0; ; attempt++) {
+      try { await fs.promises.rename(temp, file); return; }
+      catch (error) {
+        if (!["EBUSY", "EPERM", "EACCES"].includes(error.code) || attempt >= 15) throw error;
+        await new Promise((resolve) => setTimeout(resolve, 50 + (attempt % 3) * 17));
+      }
+    }
+  } finally {
+    await fs.promises.rm(temp, { force: true });
+  }
+}
+
+async function tanganiV2(req, res, cocok, query) {
+  const [, jenis, nama, aksi] = cocok;
+  const metode = req.method || "GET";
+  const gagal = (pesan, kode = 400) => kirimJson(res, { ok: false, pesan }, kode);
+  const proyek = proyekV2.project(rootDir, jenis, nama);
+  if (!proyek) return gagal("Proyek tidak ditemukan.", 404);
+  const key = jenis + ":" + nama;
+  const hist=jenis==="edit"?history(rootDir,nama):null;
+  if(hist && metode!=="GET" && (v22.locked(nama)||editSibuk.has(nama)))return gagal("Proyek sedang disimpan.",409);
+  function saveTranscript(value){
+    if(hist && (v22.locked(nama)||editSibuk.has(nama)))throw Error("Proyek sedang disimpan.");
+    hist?.capture("Versi awal");
+    simpanJsonAtomik(tujuan,hist?{...value,sourceHash:mixer.sourceHash(hist.dir)}:value);
+    hist?.capture("Transkrip");
+  }
+  const tujuan = path.join(proyek.dir, "transkrip-v2.json");
+  const status = () => transkripV2.status(key);
+  const baca = async () => JSON.parse((await bacaBody(req, 4 * 1024 * 1024)).toString("utf8"));
+  if (metode === "POST" && aksi === "prompt") {
+    const data = await baca();
+    if (!data || typeof data !== "object" || Array.isArray(data)) return gagal("Data perintah tidak valid.");
+    if (data.request != null && (typeof data.request !== "string" || data.request.length > 12000)) return gagal("Permintaan editing terlalu panjang.");
+    const creative = proyek.type === "animation" ? proyek.data?.creative : proyek.creative;
+    return kirimJson(res, { ok: true, prompt: proyekV2.aiPrompt(rootDir, proyek, {
+      creative, request: data.request, full: data.full === true, video: data.video === true,
+      audio: data.audio === true, aset: data.aset === true,
+    }) });
+  }
+  if (metode === "GET" && aksi === "transkrip") {
+    return kirimJson(res, { ok: true, transkrip: proyek.saved, job: status(), adaAudio: Boolean(proyek.source) });
+  }
+  if (metode === "GET" && /^(txt|srt|json)$/.test(aksi)) {
+    if (!proyek.saved) return gagal("Simpan transkrip terlebih dahulu.", 404);
+    res.writeHead(200, { "Content-Type": aksi === "json" ? "application/json; charset=utf-8" : "text/plain; charset=utf-8",
+      "Content-Disposition": 'attachment; filename="' + nama + '.' + aksi + '"', "Cache-Control": "no-store" });
+    return res.end(transkripV2.formatTranscript(proyek.saved, aksi));
+  }
+  if (metode === "GET" && aksi === "paket") {
+    const token = query.get("tiket");
+    const tiket = tiketPaket.get(token);
+    if (!tiket || tiket.key !== key || tiket.expiry < Date.now()) return gagal("Tiket ekspor sudah kedaluwarsa.", 404);
+    tiketPaket.delete(token);
+    if(hist && hist.list().at(-1)?.id!==tiket.options.revisi)return gagal("Versi berubah. Ekspor ulang.",409);
+    if (jenis === "edit" && editSibuk.has(nama)) return gagal("Tunggu penyimpanan proyek selesai.", 409);
+    if (jenis === "edit") editSibuk.add(nama);
+    try { return await proyekV2.download(rootDir, res, proyek, tiket.options); }
+    finally { if (jenis === "edit") editSibuk.delete(nama); }
+  }
+  if (metode === "POST" && aksi === "paket") {
+    const data = await baca();
+    if (data.manual != null && (typeof data.manual !== "string" || data.manual.length > 200000)) return gagal("Naskah manual terlalu panjang.");
+    if (data.request != null && (typeof data.request !== "string" || data.request.length > 12000)) return gagal("Permintaan editing terlalu panjang.");
+    for (const [token, item] of tiketPaket) if (item.expiry < Date.now()) tiketPaket.delete(token);
+    if (tiketPaket.size >= 100) return gagal("Terlalu banyak ekspor menunggu, coba lagi nanti.", 429);
+    const token = crypto.randomBytes(24).toString("hex");
+    const creative = proyek.type === "animation" ? proyek.data?.creative : proyek.creative;
+    tiketPaket.set(token, { key, expiry: Date.now() + 60000,
+      options: { revisi: hist?.capture("Versi awal")?.id, creative, aset:data.aset===true, manual: data.manual, request: data.request, full: data.full === true, video: data.video === true, audio: data.audio === true } });
+    return kirimJson(res, { ok: true, url: "/api/v2/" + jenis + "/" + nama + "/paket?tiket=" + token });
+  }
+  if (metode === "POST" && aksi === "batal") return kirimJson(res, { ok: true, job: transkripV2.stop(key) });
+  if (metode === "PUT" && aksi === "transkrip") {
+    if (["jalan", "membatalkan"].includes(status().status)) return gagal("Tunggu proses Whisper selesai.", 409);
+    const data = transkripV2.transcript(await baca());
+    saveTranscript(data);
+    return kirimJson(res, { ok: true, transkrip: data });
+  }
+  if (metode === "POST" && aksi === "generate") {
+    if (!proyek.source) return gagal(jenis === "episode" ? "Episode belum memiliki voice-over." : "Video sumber tidak memiliki trek audio.", 422);
+    if (job.status === "jalan") return gagal("Tunggu render selesai sebelum memulai Whisper.", 409);
+    const { model, bahasa } = await baca();
+    const original = fs.statSync(proyek.source);
+    const started = transkripV2.start(key, {
+      source: proyek.source, model, language: bahasa,
+      modelDir: process.env.YKANTOR_WHISPER_MODELS || path.join(rootDir, ".ykantor-models"),
+      save: (data) => {
+        const current = fs.statSync(proyek.source);
+        if (current.ino !== original.ino || current.mtimeMs !== original.mtimeMs ||
+            current.size !== original.size || !proyekV2.project(rootDir, jenis, nama)) {
+          throw new Error("Audio sumber berubah. Jalankan transkripsi ulang.");
+        }
+        saveTranscript(data);
+      },
+    });
+    return kirimJson(res, { ok: true, job: started }, 202);
+  }
+  return gagal("Aksi tidak ditemukan.", 404);
 }
 
 async function tangani(req, res) {
@@ -718,6 +871,148 @@ async function tangani(req, res) {
     return res.end("URL tidak valid");
   }
   const query = new URL(req.url || "/", "http://localhost").searchParams;
+
+  if (url === "/api/v2/safe-zone") {
+    const file = path.join(renderDir, "public", "safe-zone-v2.json");
+    const defaults = { aktif: false, preset: "tiktok", margin: { atas: 10, kanan: 18, bawah: 23, kiri: 6 } };
+    if (metode === "GET") return kirimJson(res, bacaJson(file) || defaults);
+    if (metode === "PUT") {
+      try {
+        const { aktif, preset, margin } = JSON.parse((await bacaBody(req, 4096)).toString("utf8"));
+        if (typeof aktif !== "boolean" || !["tiktok", "reels", "shorts", "custom"].includes(preset) ||
+            !margin || !["atas", "kanan", "bawah", "kiri"].every((key) => Number.isFinite(margin[key]) && margin[key] >= 0 && margin[key] <= 45) ||
+            margin.atas + margin.bawah > 80 || margin.kiri + margin.kanan > 80) {
+          throw new Error("Margin harus 0–45% per sisi dan menyisakan area minimal 20%.");
+        }
+        const settings = { aktif, preset, margin: { atas: margin.atas, kanan: margin.kanan, bawah: margin.bawah, kiri: margin.kiri } };
+        await simpanSetelanSafeZone(file, settings);
+        return kirimJson(res, settings);
+      } catch (e) {
+        return kirimJson(res, { ok: false, pesan: e.message }, 400);
+      }
+    }
+    return kirimJson(res, { ok: false, pesan: "Aksi tidak ditemukan." }, 404);
+  }
+
+  const sound=/^\/api\/mixer-audio\/([a-z0-9][a-z0-9-]{0,39})\/([a-z0-9_-]+\.(wav|mp3|m4a))$/.exec(url);
+  if(sound && metode==="GET"){
+    const file=path.join(editDir,sound[1],"audio",sound[2]);
+    if(!fs.existsSync(file))return kirimJson(res,{pesan:"Audio tidak ada."},404);
+    return kirimVideo(req,res,file,{wav:"audio/wav",mp3:"audio/mpeg",m4a:"audio/mp4"}[sound[3]]);
+  }
+  const mx=/^\/api\/mixer\/([a-z0-9][a-z0-9-]{0,39})\/(edit|kode)\/(load|listen|save|meter|close)$/.exec(url);
+  if(mx && metode==="POST"){
+    const [,name,mode,action]=mx;
+    try{
+      const body=JSON.parse((await bacaBody(req,512*1024)).toString()||"{}");
+      const active=()=>bacaJson(path.join(editDir,"aktif.json"));
+      if(action==="close"){
+        if(body.session && preview.mixerSession===body.session && active()?.session===body.session && preview.episode===name)matikanPreview();
+        return kirimJson(res,{ok:true});
+      }
+      const result=await mixer.handle({root:rootDir,name,mode,action,body,
+        busy:()=>previewSibuk||job.status==="jalan"||editSibuk.has(name)||v22.locked(name),
+        analysis:async revision=>{
+          if(job.status!=="selesai"||job.episode!==name||job.jenis!==mode||job.revisi!==revision)throw Error("Render versi tersimpan ini lewat Preview & Render dahulu.");
+          return mixer.measure(path.join(hasilDir,job.output));
+        },
+        listen:async mix=>{
+          previewSibuk=true;
+          try{
+            if(!body.session||preview.mixerSession!==body.session||preview.episode!==name||preview.jenis!==mode||preview.status!=="siap"){
+              await siapkanPreview(name,mode,crypto.randomUUID());
+            }
+            const session=active().session;
+            preview.mixerSession=session;
+            simpanJsonAtomik(path.join(renderDir,"public/mixer-preview.json"),{session,mix});
+            return {session};
+          }finally{previewSibuk=false;}
+        }});
+      return kirimJson(res,result);
+    }catch(error){return kirimJson(res,{pesan:error.message},400);}
+  }
+  if(url==="/zip-v22.js" && metode==="GET"){
+    res.writeHead(200,{"Content-Type":"text/javascript"});
+    return fs.createReadStream(path.join(renderDir,"node_modules/client-zip/index.js")).pipe(res);
+  }
+  if(url.startsWith("/api/v22/")){
+    try{return await v22.handle(req,res,url);}
+    catch(e){return kirimJson(res,{ok:false,pesan:e.message},400);}
+  }
+  const v2 = /^\/api\/v2\/(edit|episode|animation)\/([a-z0-9][a-z0-9-]{0,39})\/(paket|prompt|transkrip|generate|batal|txt|srt|json)$/.exec(url);
+  if (v2) {
+    try { return await tanganiV2(req, res, v2, query); }
+    catch (e) {
+      if (res.headersSent) return res.destroy();
+      return kirimJson(res, { ok: false, pesan: e.message }, 400);
+    }
+  }
+
+  if (url === "/api/animation/catalog" && metode === "GET") {
+    const themes = require("./aset-v22").library(rootDir).list().map((theme) => ({
+      id: theme.id, version: String(theme.versi), name: theme.nama, category: theme.kategori || "Lainnya",
+      supportedModes: Array.isArray(theme.supportedModes) ? theme.supportedModes : null,
+      compatibility: Array.isArray(theme.supportedModes) ? "declared" : "unknown", archived: !!theme.arsip,
+    }));
+    return kirimJson(res, { ok: true, themes, assets: animationStudio.catalog(rootDir) });
+  }
+  if (url === "/api/animation" && metode === "GET") return kirimJson(res, { ok: true, projects: animationStudio.list(rootDir) });
+  if (url === "/api/animation" && metode === "POST") {
+    try {
+      const data = JSON.parse((await bacaBody(req, 300 * 1024)).toString("utf8"));
+      const project = animationStudio.create(rootDir, data);
+      return kirimJson(res, { ok: true, project }, 201);
+    } catch (error) { return kirimJson(res, { ok: false, pesan: error.message }, 400); }
+  }
+  if (url === "/api/animation/example" && metode === "POST") {
+    try { return kirimJson(res, { ok: true, project: animationStudio.createExample(rootDir) }, 201); }
+    catch (error) { return kirimJson(res, { ok: false, pesan: error.message }, 400); }
+  }
+  const animationRoute = /^\/api\/animation\/([a-z0-9][a-z0-9-]{0,39})(?:\/(code|audio|preview|render))?$/.exec(url);
+  if (animationRoute) {
+    const [, id, action] = animationRoute;
+    try {
+      if (metode === "GET" && !action) {
+        const project = animationStudio.project(rootDir, id);
+        if (!project) return kirimJson(res, { ok: false, pesan: "Proyek tidak ditemukan." }, 404);
+        return kirimJson(res, { ok: true, project: project.data, transcript: project.saved });
+      }
+      if (metode === "PUT" && !action) {
+        const data = JSON.parse((await bacaBody(req, 300 * 1024)).toString("utf8"));
+        return kirimJson(res, { ok: true, project: animationStudio.save(rootDir, id, data) });
+      }
+      if (metode === "PUT" && action === "code") {
+        const source = (await bacaBody(req, animationStudio.constants.MAX_CODE)).toString("utf8");
+        return kirimJson(res, { ok: true, ...animationStudio.saveCode(rootDir, id, source) });
+      }
+      if (metode === "PUT" && action === "audio") {
+        const kind = query.get("kind") || "sfx";
+        const name = query.get("name") || "audio.wav";
+        const bytes = await bacaBody(req, animationStudio.constants.MAX_AUDIO);
+        const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "ykantor-animation-audio-"));
+        try {
+          const tempFile = path.join(tempDir, "audio" + path.extname(name).toLowerCase());
+          fs.writeFileSync(tempFile, bytes, { flag: "wx" });
+          const info = await bacaInfoVideo(tempFile, infoAudioDariProbe, "audio");
+          return kirimJson(res, { ok: true, audio: animationStudio.saveAudio(rootDir, id, kind, name, bytes, info) }, 201);
+        } finally { fs.rmSync(tempDir, { recursive: true, force: true }); }
+      }
+      if (metode === "POST" && (action === "preview" || action === "render")) {
+        if (job.status === "jalan" || previewSibuk) return kirimJson(res, { ok: false, pesan: "Tunggu pekerjaan render/preview lain selesai." }, 409);
+        animationStudio.prepare(rootDir, id);
+        if (action === "render") {
+          jalankanRender(id, "animation");
+          return kirimJson(res, { ok: true, project: id, jenis: "animation" }, 202);
+        }
+        previewSibuk = true;
+        try {
+          await siapkanPreview(id, "animation");
+          return kirimJson(res, { ok: true, preview });
+        } finally { previewSibuk = false; }
+      }
+      return kirimJson(res, { ok: false, pesan: "Aksi Animation Studio tidak ditemukan." }, 404);
+    } catch (error) { return kirimJson(res, { ok: false, pesan: error.message }, 400); }
+  }
 
   if (!ubah) {
     if (url === "/status.json") return kirimJson(res, bacaJson(statusPath) || {});
@@ -754,6 +1049,59 @@ async function tangani(req, res) {
   }
 
   /* --- aksi yang mengubah data --- */
+  const creativeRoute = /^\/api\/episode\/([a-z0-9][a-z0-9-]*)\/creative$/.exec(url);
+  if (creativeRoute && NAMA_EPISODE.test(creativeRoute[1])) {
+    const nama = creativeRoute[1];
+    const dir = path.join(inboxDir, nama);
+    const file = path.join(dir, "creative.json");
+    if (metode === "GET") return kirimJson(res, { ok: true, creative: bacaJson(file) || { mode: "auto", brief: "", theme: null, assets: [] } });
+    if (metode !== "PUT") return kirimJson(res, { ok: false, pesan: "Gunakan GET atau PUT untuk arah visual." }, 405);
+    try {
+      const input = JSON.parse((await bacaBody(req, 128 * 1024)).toString("utf8"));
+      if (!input || typeof input !== "object" || Array.isArray(input)) throw Error("Data arah visual tidak valid.");
+      const mode = input.mode;
+      if (!["auto", "theme", "custom"].includes(mode)) throw Error("Pilih Otomatis (AI), Pilih Tema, atau Custom.");
+      if (typeof (input.brief ?? "") !== "string" || (input.brief || "").length > 2000) throw Error("Arahan visual maksimal 2.000 karakter.");
+      const brief = String(input.brief || "").trim();
+      if (mode === "custom" && !brief) throw Error("Isi arahan visual Custom terlebih dahulu.");
+      let theme = null;
+      if (input.theme != null) {
+        if (!input.theme || typeof input.theme.id !== "string" || typeof input.theme.version !== "string" ||
+            !input.theme.id || !input.theme.version || input.theme.id.length > 100 || input.theme.version.length > 100) throw Error("Pilihan tema tidak valid.");
+        theme = { id: input.theme.id, version: input.theme.version };
+      }
+      const themes = require("./aset-v22").library(rootDir).list();
+      if (mode === "theme") {
+        const selected = themes.find((item) => item.id === theme?.id && String(item.versi) === theme?.version);
+        if (!selected || selected.arsip) throw Error("Tema Motion Graphics tidak ditemukan atau diarsipkan; pilih tema lain.");
+        if (!Array.isArray(selected.supportedModes) || !selected.supportedModes.includes("motion"))
+          throw Error("Tema belum menyatakan kompatibilitas Motion Graphics. Pilih tema yang mendukung motion.");
+      }
+      if (!Array.isArray(input.assets || []) || (input.assets || []).length > 100) throw Error("Maksimal 100 aset terpilih.");
+      const seenAssets = new Set();
+      const assets = (input.assets || []).map((ref) => {
+        if (!ref || typeof ref.id !== "string" || !/^[a-f0-9]{64}$/.test(ref.hash || "")) throw Error("Referensi aset harus memiliki ID dan hash SHA-256.");
+        const matches = themes.flatMap((item) => (item.aset || []).map((asset) => ({ theme: item, asset })))
+          .filter(({ theme: owner, asset }) => asset.id === ref.id && asset.hash === ref.hash &&
+            (!ref.themeId || owner.id === ref.themeId) && (!ref.themeVersion || String(owner.versi) === String(ref.themeVersion)));
+        if (matches.length !== 1) throw Error(`Aset ${ref.id} tidak ditemukan atau ID-nya ambigu.`);
+        const { theme: owner, asset } = matches[0];
+        const key = `${asset.id}@${asset.hash}@${owner.id}@${owner.versi}`;
+        if (seenAssets.has(key)) throw Error("Aset terpilih duplikat.");
+        seenAssets.add(key);
+        const ext = path.extname(asset.nama || "").toLowerCase().replace(".jpeg", ".jpg");
+        if (!/^\.(svg|png|webp|jpg|wav|mp3|m4a|woff2?|ttf|otf)$/.test(ext)) throw Error(`Format aset ${asset.nama} tidak didukung.`);
+        const media = path.join(rootDir, "render-video", "public", "aset-v22", asset.hash + ext);
+        if (!fs.existsSync(media)) throw Error(`File aset ${asset.nama} tidak tersedia; impor ulang tema/pustaka aset.`);
+        return { id: asset.id, hash: asset.hash, name: asset.nama, category: asset.kategori || asset.tipe || "asset",
+          themeId: owner.id, themeVersion: String(owner.versi) };
+      });
+      const creative = { mode, brief, theme, assets };
+      fs.mkdirSync(dir, { recursive: true });
+      simpanJsonAtomik(file, creative);
+      return kirimJson(res, { ok: true, creative });
+    } catch (error) { return kirimJson(res, { ok: false, pesan: error.message }, 400); }
+  }
   const ep = /^\/api\/episode\/([a-z0-9][a-z0-9-]*)\/(naskah|voice|proses|root|video)$/.exec(url);
   if (ep && NAMA_EPISODE.test(ep[1])) {
     const nama = ep[1];
@@ -831,16 +1179,81 @@ async function tangani(req, res) {
     }
   }
 
+  const hapusEdit = /^\/api\/edit\/([a-z0-9][a-z0-9-]*)$/.exec(url);
+  if (hapusEdit && metode === "DELETE" && NAMA_EPISODE.test(hapusEdit[1])) {
+    const nama = hapusEdit[1];
+    if(v22.locked(nama))return kirimJson(res,{ok:false,pesan:"Tunggu penyimpanan."},409);
+    if (job.status === "jalan") return kirimJson(res, { ok: false, pesan: "tunggu render selesai atau batalkan dulu" }, 409);
+    if (previewSibuk) return kirimJson(res, { ok: false, pesan: "preview sedang disiapkan, coba lagi sebentar" }, 409);
+    if (preview.status !== "mati" && preview.episode === nama && ["edit", "kode"].includes(preview.jenis)) {
+      return kirimJson(res, { ok: false, pesan: "tutup preview proyek ini terlebih dahulu" }, 409);
+    }
+    if (editSibuk.has(nama)) return kirimJson(res, { ok: false, pesan: "proyek edit ini sedang disimpan" }, 409);
+    const dir = path.join(editDir, nama);
+    if (!fs.existsSync(dir) || !fs.lstatSync(dir).isDirectory()) {
+      return kirimJson(res, { ok: false, pesan: "proyek edit tidak ditemukan" }, 404);
+    }
+    try {
+      history(rootDir,nama).capture("Sebelum penghapusan");
+      fs.rmSync(dir, { recursive: true, force: false });
+      return kirimJson(res, { ok: true, nama });
+    } catch (e) {
+      return kirimJson(res, { ok: false, pesan: `gagal menghapus proyek: ${e.message}` }, 500);
+    }
+  }
+
+  if (url === "/api/edit/info" && metode === "POST") {
+    if (job.status === "jalan") {
+      req.resume();
+      return kirimJson(res, { ok: false, pesan: "info video bisa diperiksa setelah render selesai" }, 409);
+    }
+    if (Number(req.headers["content-length"]) > BATAS_VIDEO) {
+      req.resume();
+      return kirimJson(res, { ok: false, pesan: "video melebihi batas 2 GB" }, 413);
+    }
+    const cli = path.join(renderDir, "node_modules", "@remotion", "cli", "remotion-cli.js");
+    if (!fs.existsSync(cli)) {
+      req.resume();
+      return kirimJson(res, { ok: false, pesan: "paket render belum terpasang; jalankan PASANG_PAKET.bat atau pasang-paket.command" }, 503);
+    }
+    let sementaraDir;
+    try {
+      sementaraDir = fs.mkdtempSync(path.join(os.tmpdir(), "ykantor-info-"));
+      const videoSementara = path.join(sementaraDir, "sumber.mp4");
+      await simpanVideoSementara(req, videoSementara);
+      const info = await bacaInfoVideo(videoSementara);
+      return kirimJson(res, { ok: true, info });
+    } catch (e) {
+      const kode = e.message.includes("2 GB") ? 413 : 400;
+      return kirimJson(res, { ok: false, pesan: e.message }, kode);
+    } finally {
+      if (sementaraDir) {
+        try {
+          fs.rmSync(sementaraDir, { recursive: true, force: true });
+        } catch {}
+      }
+    }
+  }
+
   const editor = /^\/api\/edit\/([a-z0-9][a-z0-9-]*)\/(video|rencana|audio|kode|preview|render)$/.exec(url);
   if (editor && NAMA_EPISODE.test(editor[1])) {
     const nama = editor[1];
     const jenis = editor[2];
-    const dir = path.join(editDir, nama);
+    let dir = path.join(editDir, nama);
 
     if (["video", "rencana", "audio", "kode"].includes(jenis) && metode === "PUT") {
       if (job.status === "jalan") return kirimJson(res, { ok: false, pesan: "tunggu render selesai atau batalkan dulu" }, 409);
       if (previewSibuk) return kirimJson(res, { ok: false, pesan: "preview sedang disiapkan, coba lagi sebentar" }, 409);
+      if (preview.status !== "mati" && preview.episode === nama && ["edit", "kode"].includes(preview.jenis))
+        return kirimJson(res, { ok: false, pesan: "tutup preview proyek ini terlebih dahulu, lalu unggah ulang" }, 409);
       if (editSibuk.has(nama)) return kirimJson(res, { ok: false, pesan: "proyek edit ini sedang disimpan" }, 409);
+      const batch=req.headers["x-ykantor-batch"];
+      const token=batch||v22.begin(nama);
+      dir=v22.session(nama,token).stage;
+      const success=(data)=>{
+        if(!batch)v22.finish(nama,token);
+        return kirimJson(res,data);
+      };
       editSibuk.add(nama);
       try {
         if (jenis === "video") {
@@ -869,7 +1282,7 @@ async function tangani(req, res) {
             await pasangVideoBaru(sementara, tujuan);
             terpasang = true;
             simpanJsonAtomik(path.join(dir, "info.json"), info);
-            return kirimJson(res, { ok: true, info, ukuranMB: +(ukuran / 1048576).toFixed(2) });
+            return success({ ok: true, info, ukuranMB: +(ukuran / 1048576).toFixed(2) });
           } catch (e) {
             if (terpasang) fs.rmSync(tujuan, { force: true });
             const kode = e.code === "EEXIST" ? 409 : e.message.includes("2 GB") ? 413 : tahap === "periksa" ? 400 : 500;
@@ -908,7 +1321,7 @@ async function tangani(req, res) {
             const infoAudio = await bacaInfoVideo(sementara, infoAudioDariProbe, "audio");
             fs.renameSync(sementara, path.join(audioDir, berkas));
             simpanJsonAtomik(path.join(dir, "audio.json"), { ...audio, [berkas]: infoAudio });
-            return kirimJson(res, { ok: true, berkas, info: infoAudio });
+            return success({ ok: true, berkas, info: infoAudio });
           } catch (e) {
             return kirimJson(res, { ok: false, pesan: e.message }, e.message.includes("200 MB") ? 413 : 400);
           } finally {
@@ -937,7 +1350,7 @@ async function tangani(req, res) {
           }
           fs.mkdirSync(kodeDir, { recursive: true });
           fs.writeFileSync(path.join(kodeDir, berkas), teks);
-          return kirimJson(res, { ok: true, berkas });
+          return success({ ok: true, berkas });
         }
 
         if (Number(req.headers["content-length"]) > BATAS_RENCANA) {
@@ -959,9 +1372,10 @@ async function tangani(req, res) {
         const salah = validasiRencana(rencana, info.durasiDtk, bacaAudioProyek(dir));
         if (salah) return kirimJson(res, { ok: false, pesan: salah }, 400);
         simpanJsonAtomik(path.join(dir, "rencana.json"), rencana);
-        return kirimJson(res, { ok: true, jumlahGrafis: rencana.grafis.length });
+        return success({ ok: true, jumlahGrafis: rencana.grafis.length });
       } finally {
         editSibuk.delete(nama);
+        if(!batch && v22.locked(nama))v22.discard(nama,token);
       }
     }
 
@@ -969,6 +1383,7 @@ async function tangani(req, res) {
       if (job.status === "jalan") return kirimJson(res, { ok: false, pesan: "tunggu render selesai atau batalkan dulu" }, 409);
       if (previewSibuk) return kirimJson(res, { ok: false, pesan: "preview sedang disiapkan, coba lagi sebentar" }, 409);
       if (editSibuk.has(nama)) return kirimJson(res, { ok: false, pesan: "proyek edit ini sedang disimpan" }, 409);
+      if(v22.locked(nama))return kirimJson(res,{ok:false,pesan:"Tunggu penyimpanan selesai."},409);
       const mode = query.get("mode") === "kode" ? "kode" : "edit";
       try {
         periksaEditVideo(nama, mode);

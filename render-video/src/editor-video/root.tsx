@@ -22,7 +22,7 @@ export const EditorRoot: React.FC = () => (
     height={1920}
     defaultProps={KOSONG}
     calculateMetadata={async () => {
-      const aktif = await bacaJson<{ nama: string; revisi: string }>("video-edit/aktif.json");
+      const aktif = await bacaJson<import("../MixTracks").MixProps & { nama: string; revisi: string }>("video-edit/aktif.json");
       if (!/^[a-z0-9][a-z0-9-]{0,39}$/.test(aktif.nama)) throw new Error("Nama proyek edit tidak valid.");
       const dasar = `video-edit/${aktif.nama}`;
       const [info, rencana, audio] = await Promise.all([
@@ -41,7 +41,7 @@ export const EditorRoot: React.FC = () => (
         fps: info.fps,
         width: info.lebar,
         height: info.tinggi,
-        props: { nama: aktif.nama, info, rencana, audio },
+        props: { mix:aktif.mix, session:aktif.session, nama: aktif.nama, info, rencana, audio },
       };
     }}
   />

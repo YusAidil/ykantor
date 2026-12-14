@@ -1,0 +1,34 @@
+.moka-live .studio3d-head nav button{display:grid;place-items:center;width:40px;height:40px;padding:8px;border-radius:10px}
+.moka-live .studio3d-head nav svg,.main-choices svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.moka-menu{width:min(318px,calc(100vw - 28px));min-width:0;right:clamp(14px,3vw,36px)}
+.moka-menu [data-options]:not([hidden]){display:grid;gap:5px}
+.main-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.main-choices button{display:flex;align-items:center;gap:8px;min-width:0;padding:8px 9px!important;font-size:13px}
+.main-choices button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.moka-tooltip{position:fixed;z-index:8;pointer-events:none;padding:6px 9px;border:1px solid #a7b7c9;border-radius:8px;background:#202734;color:#fff;font:12px/1.25 'Segoe UI',sans-serif;box-shadow:0 3px 12px #0003}
+.moka-live .studio3d-frame{touch-action:none;cursor:grab}
+.moka-live .moka-status{display:block;position:relative;padding-left:27px}
+.moka-live .moka-status:before{content:"";position:absolute;left:4px;top:17px;width:10px;height:10px;border-radius:50%;background:#6fca91}
+.moka-live .moka-status[data-state="kerja"]:before,.moka-live .moka-status[data-state="antre"]:before{background:#efc46d}
+.moka-live .moka-status[data-state="error"]:before{background:#ed7777}
+.moka-live .moka-status[data-state="demo"]:before{background:#b39be8}
+.moka-live .motion-workbench #formBahan{border:1px solid #4a4b59;border-radius:12px;background:#272936;padding:14px}
+.moka-live .studio3d-frame:active{cursor:grabbing}
+.moka-live .motion-workbench,.moka-live .moka-work-status{display:grid;gap:12px;padding:18px}
+.moka-live .motion-workbench>h3,.moka-live .moka-work-status>h3{margin:6px 0 0;font-size:17px}
+.moka-live .motion-intro,.moka-live .moka-guide{margin:0;color:#d5d3df;line-height:1.5}
+.moka-live .motion-workbench .panel{border:1px solid #4a4b59;border-radius:12px;background:#272936;padding:14px}
+.moka-live .motion-workbench #formBahan{display:grid;gap:10px}
+.moka-live .motion-workbench #formBahan label{display:grid;gap:5px}
+.moka-live .motion-workbench input,.moka-live .motion-workbench textarea{max-width:100%}
+.moka-live .moka-work-status p{margin:0;line-height:1.5}
+.moka-live .moka-work-status [data-moka-state]{font-weight:700;color:#bce7c8}
+.moka-live .moka-work-status [data-moka-progress]{color:#d4c3f1}
+@media(max-width:560px){
+ .moka-menu{width:min(300px,calc(100vw - 24px));right:12px;bottom:14vh}
+ .main-choices{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+ .main-choices button{padding:7px!important;font-size:12px}
+ .main-choices svg{width:17px;height:17px}
+ .moka-live .studio3d-head nav button{width:34px;height:34px;padding:6px}
+ .moka-live .motion-workbench,.moka-live .moka-work-status{padding:12px}
+}

@@ -1,4 +1,5 @@
 import React from "react";
+import { SafeZoneV2 } from "../SafeZoneV2";
 import { AbsoluteFill, Audio, Easing, OffthreadVideo, Sequence, interpolate, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 
 type GrafisDasar = {
@@ -29,7 +30,9 @@ type AudioRencana = {
 export type RencanaEdit = { versi: 1; grafis: Grafis[]; zoom?: Zoom[]; audio?: AudioRencana[]; volumeSumber?: number };
 export type InfoVideo = { durasiDtk: number; lebar: number; tinggi: number; fps: number; adaAudio: boolean };
 export type DaftarAudio = Record<string, { durasiDtk: number }>;
-export type EditorProps = { nama: string; info: InfoVideo | null; rencana: RencanaEdit | null; audio: DaftarAudio };
+import { MixProps, MixTracks, useMix } from "../MixTracks";
+import {gain} from "../mixer";
+export type EditorProps = MixProps & { nama: string; info: InfoVideo | null; rencana: RencanaEdit | null; audio: DaftarAudio };
 
 const CLAMP = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 const FONT = "'Arial', 'Helvetica Neue', sans-serif";
@@ -141,7 +144,9 @@ const AudioTambahan: React.FC<{ nama: string; item: AudioRencana; durasiVideo: n
   );
 };
 
-export const EditorVideo: React.FC<EditorProps> = ({ nama, info, rencana, audio }) => {
+export const EditorVideo: React.FC<EditorProps> = (props) => {
+  const {nama,info,rencana,audio}=props;
+  const mix=useMix(props);
   const frame = useCurrentFrame();
   const { fps, width, height } = useVideoConfig();
   if (!nama || !info || !rencana) {
@@ -158,10 +163,10 @@ export const EditorVideo: React.FC<EditorProps> = ({ nama, info, rencana, audio 
     <AbsoluteFill style={{ background: "#000", overflow: "hidden" }}>
       <OffthreadVideo
         src={staticFile(`video-edit/${nama}/sumber.mp4`)}
-        volume={rencana.volumeSumber ?? 1}
+        volume={gain(mix,"sumber",detik,rencana.volumeSumber ?? 1,!info.adaAudio)}
         style={{ width: "100%", height: "100%", objectFit: "contain", transform: `scale(${zoom})` }}
       />
-      {(rencana.audio || []).map((item, index) =>
+      {mix ? <MixTracks mix={mix}/> : (rencana.audio || []).map((item, index) =>
         audio[item.file]
           ? <AudioTambahan key={`a${index}`} nama={nama} item={item} durasiVideo={info.durasiDtk} durasiAudio={audio[item.file].durasiDtk} fps={fps} />
           : null
@@ -171,6 +176,7 @@ export const EditorVideo: React.FC<EditorProps> = ({ nama, info, rencana, audio 
           ? <MotionGrafis key={index} grafis={grafis} detik={detik} ukuran={ukuran} />
           : null
       )}
+      <SafeZoneV2 />
     </AbsoluteFill>
   );
 };

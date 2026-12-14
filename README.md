@@ -41,9 +41,9 @@ Pilih salah satu:
 
 ### Windows
 
-1. Klik dua kali **`PASANG_PAKET.bat`** dan tunggu sampai selesai (cukup sekali).
-2. Klik dua kali **`BUKA_KANTOR.bat`**. Dashboard terbuka di <http://localhost:4310>.
-3. Biarkan jendela hitam tetap terbuka selama memakai dashboard. Tutup untuk berhenti.
+1. Jalankan **`PASANG_PAKET.bat`** sekali dan tunggu sampai selesai.
+2. Jalankan **`BUKA_YKANTOR_V2.bat`**. Dashboard terbaru terbuka di <http://127.0.0.1:4324>.
+3. Biarkan jendela terminal tetap terbuka selama memakai dashboard. `BUKA_KANTOR.bat` adalah alias untuk launcher ini.
 
 ### macOS / Linux
 
@@ -232,8 +232,7 @@ Detail lengkapnya ada di [`SKILL.md`](skills/ykantor-video-studio/SKILL.md). Pak
 
 - **Node.js tidak ditemukan:** pasang Node.js LTS, lalu buka ulang terminal/jendela.
 - **Paket render belum terpasang:** jalankan `PASANG_PAKET.bat` / `pasang-paket.command`.
-- **Port 4310 sudah dipakai:** dashboard mungkin sudah terbuka. Atau jalankan dengan port lain,
-  misalnya `KANTOR_PORT=4320 ./buka-kantor.command` (Mac/Linux).
+- **Port 4324 sudah dipakai:** dashboard mungkin sudah terbuka. Atau atur `KANTOR_PORT` ke port lain sebelum menjalankan launcher.
 - **Preview tidak terbuka:** tunggu sampai muncul tautan **Buka preview**. Port preview
   bawaan adalah 4311; ubah dengan variabel `PREVIEW_PORT` jika bentrok.
 - **Render gagal:** baca log di panel Render pada dashboard.

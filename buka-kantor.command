@@ -11,7 +11,7 @@ if [ ! -f "render-video/node_modules/@remotion/cli/package.json" ]; then
   read -r -p "Tekan Enter untuk menutup..."
   exit 1
 fi
-URL="http://localhost:${KANTOR_PORT:-4310}"
+URL="http://localhost:${KANTOR_PORT:-4324}"
 echo "Membuka kantor di browser: $URL"
 ( sleep 1; if command -v open >/dev/null 2>&1; then open "$URL"; elif command -v xdg-open >/dev/null 2>&1; then xdg-open "$URL"; fi ) &
-node kantor/server.js
+node kantor/dev-v2.js

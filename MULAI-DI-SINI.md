@@ -10,7 +10,7 @@ video biasa.
    [GitHub Releases](https://github.com/YusAidil/ykantor/releases/latest); rilis v1.2.1 belum
    memiliki fitur edit MP4.
 2. Pasang [Node.js LTS](https://nodejs.org) jika belum ada.
-3. **Windows:** jalankan `PASANG_PAKET.bat` sekali, lalu `BUKA_KANTOR.bat`.
+3. **Windows:** jalankan `PASANG_PAKET.bat` sekali, lalu `BUKA_YKANTOR_V2.bat`.
    **Mac/Linux:** buka Terminal di folder ykantor, lalu jalankan:
 
    ```bash
@@ -19,45 +19,35 @@ video biasa.
    ./buka-kantor.command
    ```
 
-4. Buka <http://localhost:4310>. Biarkan jendela terminal tetap terbuka selama menggunakan
-   dashboard.
+4. Buka <http://127.0.0.1:4324>. Biarkan jendela terminal tetap terbuka selama menggunakan
+   dashboard. `BUKA_KANTOR.bat` tetap tersedia sebagai alias launcher lama.
 
-## 2. Buat dan render video
+## 2. Buat video dengan alur utama
 
-1. Di dashboard, isi nama episode dan naskah. Satu paragraf menjadi satu scene.
-2. Unggah voice-over `.wav`, `.mp3`, atau `.m4a` jika ada. Tanpa voice, video akan bisu.
-3. Klik **Kirim ke inbox**, lalu pilih episode.
-4. Klik **Preview**, lalu **Buka preview** untuk memeriksa video. Jika halaman preview tidak
-   berubah setelah memperbarui kode, refresh halaman itu.
-5. Jika sudah sesuai, klik **Render**. Render bisa dihentikan dengan **Batal**. MP4 tersimpan
-   di `render-video/hasil/`.
+Pilih **Buat Video** dan lanjutkan dari langkah terakhir. Data yang sudah disimpan tetap ada jika
+kamu kembali ke proyek.
 
-Render berjalan di laptopmu, bukan di server. Lama render bergantung pada panjang video dan
-kemampuan laptop.
+1. **Video:** unggah MP4 atau lanjutkan proyek yang sudah ada. Video asli tidak ditimpa.
+2. **Naskah:** buat transkrip otomatis jika ada suara, koreksi hasilnya, atau tulis manual. Tanpa
+   audio, langkah ini bisa dilewati.
+3. **Tema:** pilih tema dan periksa status panduannya; tema boleh dilewati.
+4. **Paket AI:** tulis permintaan khusus bila perlu, salin perintah dinamis, lalu unduh paket.
+   Paket ringan adalah pilihan awal; pilih lengkap hanya bila AI perlu media asli.
+5. **Hasil AI:** unggah `EditSaya.tsx`, simpan, buka satu tab preview, lalu render MP4. Gunakan
+   **Tutup preview** untuk menghentikan preview dan menutup tab-nya.
 
-### Mengedit video MP4 yang sudah ada
+Render berjalan lokal di laptop. Hasilnya dapat dibuka dari **Proyek Saya → Hasil render**.
 
-Fitur ini tersedia pada kode terbaru GitHub, tetapi belum ada pada rilis v1.2.1.
+### Jalur episode narasi (opsional)
 
-1. Pilih **Edit video MP4**, beri nama proyek, masukkan MP4. Opsional: tambahkan musik/SFX
-   (`.mp3`, `.wav`, `.m4a`) dan tempel naskah/transkrip beserta waktunya. Tekan **Simpan bahan
-   edit**. Video asli tidak ditimpa.
-2. Tekan **Salin info untuk AI**, lalu kirim ke AI dengan prompt di [PROMPT-AI.md](PROMPT-AI.md):
-   bagian **E** untuk rencana JSON sederhana, atau bagian **F** untuk kode `EditSaya.tsx` dengan
-   efek bebas (zoom ke titik, getar, flash, caption naskah, color grade, dll.).
-3. Masukkan file dari AI ke proyek yang sama (kolom rencana JSON atau kode) dan tekan **Simpan
-   bahan edit**.
-4. Di menu **Render**, pilih `(edit MP4 JSON)` atau `(edit MP4 kode)`, lalu buka **Preview**
-   sebelum merender. Setelah mengubah file, simpan ulang dan muat ulang halaman preview.
+Untuk alur naskah per adegan, buka **Pengaturan → Kirim bahan episode**, isi naskah dan voice-over,
+lalu buka **Preview & Render**. Satu paragraf menjadi satu scene; tanpa voice hasilnya bisu.
 
-Ingin mencoba tanpa AI? Unggah contoh [`contoh/edit-kode/EditSaya.tsx`](contoh/edit-kode/EditSaya.tsx)
-ke proyek dengan video minimal 6 detik (tambahkan `musik.mp3`/`whoosh.mp3` bila ada), lalu
-Preview `(edit MP4 kode)`.
+### Edit MP4 langsung (opsional)
 
-Salinan sumber, audio, rencana, dan kode tersimpan di `render-video/public/video-edit/`; MP4
-hasil baru ada di `render-video/hasil/`. Transkrip tidak dibuat otomatis. Kode `.tsx` dijalankan
-di laptop, jadi pakai hanya kode yang kamu percaya. Video tidak otomatis dikirim ke AI; periksa
-privasi sebelum membagikannya ke layanan lain.
+Buka **Pengaturan → Edit MP4 lanjutan** untuk mengelola JSON, audio, atau beberapa berkas kode.
+Untuk kode `EditSaya.tsx`, gunakan hanya hasil tepercaya karena kode dijalankan di laptop.
+Bahan dan riwayat proyek tersimpan lokal; video tidak otomatis dikirim ke layanan AI.
 
 ## 3. Pertama kali menyiapkan AI
 
